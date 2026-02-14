@@ -40,6 +40,9 @@
 #define SPI_SR_ROE             (1<<1)             // Recive Overrun Error
 #define SPI_SR_MDF             (1<<0)             // Mode Fault
 
+
+#define GPIO_BASE
+
 /* Config */
 #define CONFIG_SPI_CR0 (0)
 #define CONFIG_SPI_CR1 (SPI_CR1_SPE)

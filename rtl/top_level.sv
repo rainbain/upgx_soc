@@ -17,7 +17,7 @@ module top_level (
     reg [23:0] counter = 0;  // enough bits for 600,000
 
     always @(posedge clk) begin
-        if (counter == 24'd12000000) begin
+        if (counter == 24'd6000000) begin
             counter <= 0;
             led <= ~led;
         end else begin

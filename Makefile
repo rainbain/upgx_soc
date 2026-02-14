@@ -98,3 +98,7 @@ clean:
 	rm -rf $(BUILD_DIR)
 
 .PHONY: all sim clean gui
+
+
+flash: $(BIN_OUT)
+	iceprog -S $(BIN_OUT)
