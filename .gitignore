@@ -1,0 +1,6 @@
+.vscode/
+build/
+boot/bootrom.bin
+boot/bootrom.elf
+boot/bootrom.mem
+verification/build/
