@@ -27,26 +27,26 @@ module soc_sram(
         .ADDRESS(mem_addr),
         .MASKWREN({write_mask[3], write_mask[3], write_mask[2], write_mask[2]}),
         .WREN(wren),
-        .CS(cs),
-        .CK(clk),
-        .DI(data_in[31:16]),
-        .DO(data_out[31:16]),
+        .CHIPSELECT(cs),
+        .CLOCK(clk),
+        .DATAIN(data_in[31:16]),
+        .DATAOUT(data_out[31:16]),
         .STANDBY(1'b0),
         .SLEEP(1'b0),
-        .POWEROFF(1'b0)
+        .POWEROFF(1'b1)
     );
 
     SB_SPRAM256KA ramfn_inst2(
         .ADDRESS(mem_addr),
         .MASKWREN({write_mask[1], write_mask[1], write_mask[0], write_mask[0]}),
         .WREN(wren),
-        .CS(cs),
-        .CK(clk),
-        .DI(data_in[15:0]),
-        .DO(data_out[15:0]),
+        .CHIPSELECT(cs),
+        .CLOCK(clk),
+        .DATAIN(data_in[15:0]),
+        .DATAOUT(data_out[15:0]),
         .STANDBY(1'b0),
         .SLEEP(1'b0),
-        .POWEROFF(1'b0)
+        .POWEROFF(1'b1)
     );
 
     always @ (posedge clk) begin

@@ -4,12 +4,14 @@ module soc_top(
     input  wire          clk,
     input  wire        rst_n,
 
-    input  wire     spi_miso,
-    output wire     spi_mosi,
-    output wire      spi_sck,
-    output wire[3:0]  spi_cs,
+    output  wire     spi_miso,
+    input wire     spi_mosi,
+    input wire      spi_sck,
+    input wire        spi_cs,
 
-    inout wire[3:0] gpio
+    input wire[3:0] gpio_in,
+    output wire[3:0] gpio_out,
+    output wire[3:0] gpio_oe
 );
 
     // SoC Memory Bus
@@ -88,7 +90,9 @@ module soc_top(
         .addr(soc_address[9:0]),
         .data_in(soc_write_data),
         .data_out(gpio_read_data),
-        .gpio(gpio)
+        .gpio_in(gpio_in),
+        .gpio_out(gpio_out),
+        .gpio_oe(gpio_oe)
     );
 
     // Crowbar
@@ -125,9 +129,6 @@ module soc_top(
     wire[35:0] trace_data; // Unused
 
     picorv32 #(
-        .COMPRESSED_ISA(1'b1),
-        .ENABLE_MUL(1'b1),
-        .ENABLE_DIV(1'b1),
         .PROGADDR_RESET(32'h10000000)
     ) cpu(
         .clk(clk),

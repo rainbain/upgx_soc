@@ -19,6 +19,6 @@ module soc_rom(
     end
 
     initial begin
-        $readmemh("bootrom.mem", rom_data); 
+        $readmemh("boot/bootrom.mem", rom_data); 
     end
 endmodule

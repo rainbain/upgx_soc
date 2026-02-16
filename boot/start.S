@@ -41,15 +41,29 @@
 #define SPI_SR_MDF             (1<<0)             // Mode Fault
 
 
-#define GPIO_BASE
+#define GPIO_BASE (0x12000000)
+#define GPIO_DIR  (0)
+#define GPIO_OUT  (4)
+#define GPIO_IN   (8)
 
 /* Config */
 #define CONFIG_SPI_CR0 (0)
 #define CONFIG_SPI_CR1 (SPI_CR1_SPE)
-#define CONFIG_SPI_CR2 (SPI_CR2_MSTRSPI)
-#define CONFIG_SPI_BR  (SPI_BR_DIVIDER(2))        // 12 MHz sysclk / 3 = 4 MHz
-#define CONFIG_SPI_CSR (SPI_CSR_CSN(0b1111))
+#define CONFIG_SPI_CR2 (0)
+#define CONFIG_SPI_BR  (0)
+#define CONFIG_SPI_CSR (0)
 #define CONFIG_SPI_CS_DEBUGGER (1<<0)
+
+#define CONFIG_GPIO_USR (1<<0)
+#define CONFIG_GPIO_LED (1<<1)
+
+
+#define CMD_READ  1
+#define CMD_WRITE 2
+#define CMD_JMP   3
+
+#define RESP_OK       0x01
+#define RESP_BAD_CODE 0xAA
 
 _start:
     /* Load SPI Config */
@@ -70,33 +84,94 @@ _start:
     li x2, CONFIG_SPI_CSR
     sw x2, SPI_CSR(x3)
 
-    /* Write Message */
-    li x2, ~CONFIG_SPI_CS_DEBUGGER
-    sw x2, SPI_CSR(x3)
+main_loop:
+    # Command into x5
+    call spi_read
+    mv  x5, x2
 
-    li x2, 0xA7
+    # Sync command
+    beq x2, x0, main_loop
+
+    # Size 16 bit into x6, big endian
+    call spi_read
+    slli x6, x2, 8
+    call spi_read
+    or x6, x6, x2
+
+    # Address 32 bit into x7, big engian
+    call spi_read
+    slli x7, x2, 24
+    call spi_read
+    slli x2, x2, 16
+    or x7, x7, x2
+    call spi_read
+    slli x2, x2, 8
+    or x7, x7, x2
+    call spi_read
+    or x7, x7, x2
+
+    li x2, CMD_WRITE
+    beq x5, x2, command_write
+
+    li x2, CMD_READ
+    beq x5, x2, command_read
+
+    li x2, CMD_JMP
+    beq x5, x2, command_jump
+    
+    li x2, RESP_BAD_CODE
+    j send_response
+
+command_write:
+    add x8, x6, x7 # End address
+command_write_loop:
+    call spi_read
+    sb x2, 0(x7)
+    addi x7, x7, 1
+    bne x7, x8, command_write_loop
+    
+    # Response
+    j send_response_ok
+
+command_jump:
+    jr x7
+
+command_read:
+    add x8, x6, x7 # End address
+command_read_loop:
+    lbu x2, 0(x7)
+    call spi_send
+    addi x7, x7, 1
+    bne x7, x8, command_read_loop
+
+send_response_ok:
+    li x2, RESP_OK
+send_response:
+    call spi_send
+    j main_loop
+
+    # Control flow from the Advanced iCE40 I2C and SPI Hardened IP User Guide.
+spi_read:
+    mv x2, x0
+spi_send:
+    # Wait for TRDY
+    lw x4, SPI_SR(x3)
+    andi x4, x4, SPI_SR_TRDY
+    beq x4, x0, spi_send
+    # Write TX
     sw x2, SPI_TXDR(x3)
+    # Wait for RRDY
+spi_transfer_wait_rx:
+    lw x4, SPI_SR(x3)
+    andi x4, x4, SPI_SR_RRDY
+    beq x4, x0, spi_transfer_wait_rx
 
-    call spi_wait
+    # Read RXDR
+    lw x2, SPI_RXDR(x3)
 
-    li x2, 0x67
-    sw x2, SPI_TXDR(x3)
-
-    call spi_wait
-
-    li x2, 0xAB
-    sw x2, SPI_TXDR(x3)
-
-    call spi_wait
-
-    li x2, ~0
-    sw x2, SPI_CSR(x3)
-
-trap:
-    j trap
-
-spi_wait:
-    lw x2, SPI_SR(x3)
-    andi x2, x2, SPI_SR_BUSY
-    bne x2, x0, spi_wait
+    # Wait for not TIP
+spi_transfer_wait_tip:
+    lw x4, SPI_SR(x3)
+    andi x4, x4, SPI_SR_TIP
+    bne x4, x0, spi_transfer_wait_tip
     ret

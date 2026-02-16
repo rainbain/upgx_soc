@@ -16,7 +16,7 @@ CFLAGS  = -march=$(ARCH) -mabi=$(ABI) -nostdlib -nostartfiles -ffreestanding -O2
 LDFLAGS = -T linker.ld -nostdlib -nostartfiles
 
 TARGET  = bootrom
-SRCS    = start.s
+SRCS    = start.S
 
 all: $(TARGET).bin $(TARGET).mem
 

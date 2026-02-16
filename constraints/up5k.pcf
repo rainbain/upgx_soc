@@ -1,1 +1,6 @@
-set_io led 21
+set_io spi_miso 14
+set_io spi_mosi 17
+set_io spi_sck 15
+set_io spi_cs 16
+set_io gpio_led 21
+set_io reset_btn 39

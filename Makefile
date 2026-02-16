@@ -30,7 +30,10 @@ CONSTR = constraints/up5k.pcf
 # Source file collection
 #
 
-SRCS = $(wildcard $(SRC_DIR)/*.sv)
+SRCS = \
+	$(wildcard $(SRC_DIR)/*.sv) \
+	$(wildcard $(SRC_DIR)/cpu/*.sv) \
+	$(wildcard $(SRC_DIR)/soc/*.sv)
 TB   = $(TB_DIR)/test_adder_tb.sv
 
 #
@@ -56,7 +59,15 @@ $(SIM_OUT): $(SRCS) $(TB) | $(BUILD_DIR)
 # Synthesis
 #
 $(JSON_OUT): $(SRCS) | $(BUILD_DIR)
-	$(YOSYS) -p "synth_ice40 -top $(TOP) -json $@" $(SRCS) > $(BUILD_DIR)/yosys.log
+	$(YOSYS) -p "synth_ice40 -top $(TOP) -json $@" $(SRCS)
+
+report:
+	$(YOSYS) -p " \
+		read_verilog -sv $(SRCS); \
+		synth_ice40 -top $(TOP) -noflatten; \
+		stat; \
+	"
+
 
 #
 # Place n route (headless)
@@ -67,8 +78,7 @@ $(ASC_OUT): $(JSON_OUT) $(CONSTR)
 		--package $(PACKAGE) \
 		--json $< \
 		--pcf $(CONSTR) \
-		--asc $@ \
-		&> $(BUILD_DIR)/nextpnr.log
+		--asc $@
 
 #
 # Bitstream

@@ -15,10 +15,10 @@ module soc_spi(
     output wire[31:0] data_out,
     output wire         ready,
     output wire     interrupt,
-    input wire        spi_miso,
-    output wire       spi_mosi,
-    output wire        spi_sck,
-    output wire[3:0]    spi_cs
+    output wire        spi_miso,
+    input wire       spi_mosi,
+    input wire        spi_sck,
+    input wire          spi_cs
 );
     // Make each 8 bit register appear as a 32 bit word.
     wire[7:0] reg_addr = address[9:2];
@@ -28,13 +28,18 @@ module soc_spi(
     assign data_out[31:8] = 24'b0;
 
     wire SPIWKUP;
-    wire SO;
     wire SOE;
     wire MOE;
+    wire MI;
+    wire MO;
     wire MCSNOE0;
     wire MCSNOE1;
     wire MCSNOE2;
     wire MCSNOE3;
+
+    wire[3:0] spi_cs_unused;
+    wire SCKO;
+
     SB_SPI sb_spi_inst(
         .SBCLKI(clk),
         .SBRWI(write_enable),
@@ -66,19 +71,19 @@ module soc_spi(
         .SBACKO(ready),
         .SPIIRQ(interrupt),
         .SPIWKUP(SPIWKUP),
-        .MI(spi_miso),
-        .SO(SO),
+        .MI(MI),
+        .SO(spi_miso),
         .SOE(SOE),
-        .SI(1'b0),
-        .MO(spi_mosi),
+        .SI(spi_mosi),
+        .MO(MO),
         .MOE(MOE),
-        .SCKI(1'b0),
-        .SCKO(spi_sck),
-        .SCSNI(1'b0),
-        .MCSNO0(spi_cs[0]),
-        .MCSNO1(spi_cs[1]),
-        .MCSNO2(spi_cs[2]),
-        .MCSNO3(spi_cs[3]),
+        .SCKI(spi_sck),
+        .SCKO(SCKO),
+        .SCSNI(spi_cs),
+        .MCSNO0(spi_cs_unused[0]),
+        .MCSNO1(spi_cs_unused[1]),
+        .MCSNO2(spi_cs_unused[2]),
+        .MCSNO3(spi_cs_unused[3]),
         .MCSNOE0(MCSNOE0),
         .MCSNOE1(MCSNOE1),
         .MCSNOE2(MCSNOE2),

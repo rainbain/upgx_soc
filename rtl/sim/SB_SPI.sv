@@ -45,13 +45,13 @@ module SB_SPI(
     output wire SPIIRQ,
     output wire SPIWKUP,
     input wire MI,
-    output wire SO,
+    output reg SO,
     output wire SOE,
     input wire SI,
     output reg MO,
     output wire MOE,
     input wire SCKI,
-    output reg SCKO,
+    output wire SCKO,
     input wire SCSNI,
     output wire MCSNO0,
     output wire MCSNO1,
@@ -65,9 +65,10 @@ module SB_SPI(
     // Unused signals
     assign SPIIRQ = 1'b0;
     assign SPIWKUP = 1'b0;
-    assign SO = 1'b0;
     assign SOE = 1'b0;
+    assign MO = 1'b0;
     assign MOE = 1'b1;
+    assign SCKO = 1'b0;
     assign MCSNOE0 = 1'b1;
     assign MCSNOE1 = 1'b1;
     assign MCSNOE2 = 1'b1;
@@ -88,12 +89,10 @@ module SB_SPI(
     assign SBDATO5 = data_out[5];
     assign SBDATO6 = data_out[6];
     assign SBDATO7 = data_out[7];
-
-    wire[3:0] chip_select;
-    assign MCSNO0 = chip_select[0];
-    assign MCSNO1 = chip_select[1];
-    assign MCSNO2 = chip_select[2];
-    assign MCSNO3 = chip_select[3];
+    assign MCSNO0 = 0;
+    assign MCSNO1 = 0;
+    assign MCSNO2 = 0;
+    assign MCSNO3 = 0;
 
 
     // Register Mapping
@@ -168,15 +167,12 @@ module SB_SPI(
     spiirq_t SPIIRQ_reg;
     spiirq_t SPIIRQEN;
 
-    reg in_transaction = 1'b0;
-    reg transaction_tx;
-
     wire[3:0] addr = address[3:0];
 
     // Bus interface
     always @ (posedge SBCLKI) begin
-        if(SBSTBI & !in_transaction) begin
-            SBACKO <= addr != 4'b1110; // Acknolidge Transaction in cases its not a read
+        if(SBSTBI) begin
+            SBACKO <= 1; // Acknolidge Transaction
 
             if(addr == 4'b1000) begin
                 if(SBRWI) SPICR0 <= data_in;
@@ -191,26 +187,15 @@ module SB_SPI(
                 if(SBRWI) SPIBR <= data_in;
                 else data_out <= SPIBR;
             end else if (addr == 4'b1101) begin
-                if(SBRWI) begin
+                if(SPISR.TRDY && SBRWI) begin
+                    SPISR.TRDY <= 1'b0;
                     SPITXDR <= data_in;
-                    SPISR.BUSY <= 1'b1; // Now busy
-                    SPISR.TIP   <= 1'b1; // Transfer Active
-                    in_transaction <= 1'b1;
-                    SPISR.TRDY <=  1'b0; // TX Not Ready
-                    SPISR.RRDY <=  1'b0; // RX Not Ready
-
-                    transaction_tx <= 1'b1;
                 end
-                else data_out <= SPITXDR;
             end else if (addr == 4'b1110) begin
-                if(!SBRWI) begin
-                    SPISR.BUSY <= 1'b1; // Now busy
-                    SPISR.TIP   <= 1'b1; // Transfer Active
-                    in_transaction <= 1'b1;
-                    SPISR.TRDY <=  1'b0; // TX Not Ready
+                // Clear rxready
+                if(SPISR.RRDY && !SBRWI) begin
                     SPISR.RRDY <=  1'b0; // RX Not Ready
-
-                    transaction_tx <= 1'b0;
+                    data_out <= SPIRXDR;
                 end
             end else if (addr == 4'b1111) begin
                 if(SBRWI) SPICSR <= data_in;
@@ -229,52 +214,50 @@ module SB_SPI(
         end
     end
 
-    // TX/RX
-    assign chip_select = {SPICSR.CSN_3, SPICSR.CSN_2, SPICSR.CSN_1, SPICSR.CSN_0};
 
-    reg[4:0] counter;
+    reg SCKI_prev;
+    reg[2:0] counter_rx;
+    reg[2:0] counter_tx;
+    reg[7:0] rx_in;
+
     always @ (posedge SBCLKI) begin
-        if(in_transaction && SPICR1.SPE) begin
-            if(transaction_tx) begin
-                counter <= counter + 1;
+        SCKI_prev <= SCKI;
 
-                SCKO <= counter[0];
-                if(!counter[0]) begin
-                    MO <= SPITXDR[7];
-                    SPITXDR <= SPITXDR << 1;
-                end
-
-                if(counter == 16) begin
-                    transaction_tx <= 0;
-                    in_transaction <= 0;
-                    MO <= 0;
-                    SPISR.TRDY <=  1'b1; // TX Ready
-                    SPISR.RRDY <=  1'b1; // RX Ready
-                    SPISR.BUSY <= 1'b0; // Not busy
-                end
-                
+        // Posedge
+        if(!SCKI_prev && SCKI) begin
+            if(SCSNI) begin
+                // Chip not selected, reset state
+                counter_rx <= 0;
             end else begin
-                counter <= counter + 1;
+                rx_in[0] <= SI;
+                rx_in[7:1] <= rx_in[6:0];
+                counter_rx <= counter_rx + 1;
 
-                SCKO <= counter[0];
-                if(counter[0]) begin
-                    SPITXDR[0] <= MI;
-                    SPIRXDR[7:1] = SPIRXDR[6:0]; // Shift Left
-                end
-
-                if(counter == 16) begin
-                    transaction_tx <= 0;
-                    in_transaction <= 0;
-                    MO <= 0;
-                    SPISR.TRDY <=  1'b1; // TX Ready
-                    SPISR.RRDY <=  1'b1; // RX Ready
-                    SPISR.BUSY <= 1'b0; // Not busy
+                if(counter_rx == 7) begin
+                    if(!SPISR.RRDY) begin
+                        SPISR.RRDY <= 1;
+                        SPIRXDR <= {rx_in[6:0], SI};
+                    end
                 end
             end
-        end else begin
-            MO <= 1'b0;
-            SCKO <= 1'b0;
-            counter <= 0;
+        end
+
+        // Negative Edge
+        if(SCKI_prev && !SCKI) begin
+            if(SCSNI) begin
+                // chip not selected, reset state
+                counter_tx <= 0;
+            end else begin
+                SO <= SPITXDR[7];
+                SPITXDR[7:1] <= SPITXDR[6:0];
+                counter_tx <= counter_tx + 1;
+
+                if(counter_tx == 7) begin
+                    if(!SPISR.TRDY) begin
+                        SPISR.TRDY <= 1;
+                    end
+                end
+            end
         end
     end
 
