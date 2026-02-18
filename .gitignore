@@ -5,3 +5,9 @@ boot/bootrom.elf
 boot/bootrom.mem
 verification/build/
 simulation.vcd
+testboot/libc
+testboot/picolibc
+testboot/dump.asm
+testboot/testboot.bin
+testboot/testboot.elf
+spitool/__pycache__

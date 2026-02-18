@@ -20,7 +20,7 @@ module soc_top(
     wire[31:0] soc_read_data;
     wire[3:0] soc_write_mask;
     wire soc_mem_valid;
-    wire soc_write_enable = |soc_write_mask; // Any bits makes it a write
+    wire soc_write_enable;
     wire soc_mem_ready;
 
     // Address Decoder
@@ -107,63 +107,20 @@ module soc_top(
                            address_spi_enable ? spi_ready  :
                            address_gpio_enable ? gpio_ready :
                            1'b1;
+    
 
-    wire trap; // Uunused
-    wire mem_instr; // Unused
-    wire mem_la_read; // Unused
-    wire mem_la_write; // Unused
-    wire[31:0] mem_la_addr; // Unused
-    wire[31:0] mem_la_wdata; // Unused
-    wire[3:0] mem_la_wstrb; // Unused
-    wire pcpi_valid; // Unused
-    wire[31:0] pcpi_insn; // Unused
-    wire[31:0] pcpi_rs1; // Unused
-    wire[31:0] pcpi_rs2; // Unused
-    wire pcpi_wr = 1'b0; // Unused
-    wire[31:0] pcpi_rd = 32'b0; // Unused
-    wire pcpi_wait; // Unused
-    wire pcpi_ready; // Unused
-    wire[31:0] irq = 32'b0; // Unused
-    wire[31:0] eoi; // Unused
-    wire trace_valid; // Unused
-    wire[35:0] trace_data; // Unused
 
-    picorv32 #(
-        .PROGADDR_RESET(32'h10000000)
-    ) cpu(
+    soc_cpu cpu(
         .clk(clk),
-        .resetn(rst_n),
-        .trap(trap),
+        .rst_n(rst_n),
 
-        .mem_valid(soc_mem_valid),
-        .mem_instr(mem_instr),
-        .mem_ready(soc_mem_ready),
-
-        .mem_addr(soc_address),
-        .mem_wdata(soc_write_data),
-        .mem_wstrb(soc_write_mask),
-        .mem_rdata(soc_read_data),
-
-        .mem_la_read(mem_la_read),
-        .mem_la_write(mem_la_write),
-        .mem_la_addr(mem_la_addr),
-        .mem_la_wdata(mem_la_wdata),
-        .mem_la_wstrb(mem_la_wstrb),
-
-        .pcpi_valid(pcpi_valid),
-        .pcpi_insn(pcpi_insn),
-        .pcpi_rs1(pcpi_rs1),
-        .pcpi_rs2(pcpi_rs2),
-        .pcpi_wr(pcpi_wr),
-        .pcpi_rd(pcpi_rd),
-        .pcpi_wait(pcpi_wait),
-        .pcpi_ready(pcpi_ready),
-
-        .irq(irq),
-        .eoi(eoi),
-
-        .trace_valid(trace_valid),
-        .trace_data(trace_data)
+        .valid(soc_mem_valid),
+        .ready(soc_mem_ready),
+        .wren(soc_write_enable),
+        .address(soc_address),
+        .write_data(soc_write_data),
+        .write_mask(soc_write_mask),
+        .read_data(soc_read_data)
     );
 
 endmodule

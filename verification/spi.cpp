@@ -111,19 +111,25 @@ void Spi::server_loop() {
 
             // Run RX if needed
             if(rx_length > 0) {
-                std::unique_lock<std::mutex> lock(mutex);
-                cv.wait(lock, [&] { return (!tx_running && !rx_running) || !server_running; });
-                if(!server_running) break;
+                // Fake the RX padding
+                uint8_t v = 0;
+                server_tx(&v, 1);
 
-                server_data_size = rx_length;
-                rx_running = true;
+                rx_length--;
+                if(rx_length > 0) {
+                    std::unique_lock<std::mutex> lock(mutex);
+                    cv.wait(lock, [&] { return (!tx_running && !rx_running) || !server_running; });
+                    if(!server_running) break;
 
-                cv.notify_all();
+                    server_data_size = rx_length;
+                    rx_running = true;
 
-                cv.wait(lock, [&] { return (!tx_running && !rx_running) || !server_running; });
-                if(!server_running) break;
+                    cv.notify_all();
 
-                server_tx(server_data.data(), rx_length);
+                    cv.wait(lock, [&] { return (!tx_running && !rx_running) || !server_running; });
+                    if(!server_running) break;
+                    server_tx(server_data.data(), rx_length);
+                }
             }
         }
     }

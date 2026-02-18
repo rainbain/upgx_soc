@@ -52,7 +52,6 @@
 #define CONFIG_SPI_CR2 (0)
 #define CONFIG_SPI_BR  (0)
 #define CONFIG_SPI_CSR (0)
-#define CONFIG_SPI_CS_DEBUGGER (1<<0)
 
 #define CONFIG_GPIO_USR (1<<0)
 #define CONFIG_GPIO_LED (1<<1)

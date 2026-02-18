@@ -1,74 +1,55 @@
 from spi_network import SpiNetwork
 from spi_ftdi import SpiFtdi
-import os
-import struct
+import prog
+import monitor
+import sys
 
 
-def check_response(code):
-    print(f"Response code: 0x{code:02X}")
-    if code != 0x01:
-        raise RuntimeError(f"Unexpected response code: 0x{code:02X}")
-
-def ice40_rxtx(spi, data: bytearray, rx_size: int):
-    # The ICE40's have a weird SPI interface
-    # On a SPI read, there is a gurnanteed dummy byte on the first read byte in a transaction
-    return spi.txrx(data, rx_size + 1)[1:]
-
-
-def write(spi, address, data):
-    command = 2
-    size = len(data)
-
-    payload = bytearray()
-    payload.append(command)
-    payload += struct.pack(">H", size)
-    payload += struct.pack(">I", address)
-    payload += data
-
-    response = ice40_rxtx(spi, payload, 1)
-    check_response(response[0])
-
-
-def read(spi, address, size):
-    command = 1
-
-    payload = bytearray()
-    payload.append(command)
-    payload += struct.pack(">H", size)
-    payload += struct.pack(">I", address)
-
-    response = ice40_rxtx(spi, payload, 1 + size)
-    check_response(response[-1])
-    return response[:-1]
-
-
-def jump(spi, address, size=0):
-    command = 3
-
-    payload = bytearray()
-    payload.append(command)
-    payload += struct.pack(">H", size)
-    payload += struct.pack(">I", address)
-
-    response = ice40_rxtx(spi, payload, 1)
-    check_response(response[0])
+def create_spi(args):
+    if "--net" in args:
+        idx = args.index("--net")
+        host = args[idx + 1]
+        port = int(args[idx + 2])
+        return SpiNetwork(host, port)
+    else:
+        return SpiFtdi()
 
 
 def main():
-    #spi = SpiNetwork("127.0.0.1", 9000)
-    spi = SpiFtdi()
+    args = sys.argv[1:]
 
-    address = 0
-    data = os.urandom(4)
+    if not args:
+        print("Usage:")
+        print("  spitool.py load file.bin [address] [--net host port]")
+        print("  spitool.py jump [address] [--net host port]")
+        print("  spitool.py read address size [--net host port]")
+        print("  spitool.py monitor [--net host port]")
+        return
 
-    print(f"Writing data: {data.hex()}")
-    write(spi, address, data)
+    spi = create_spi(args)
 
-    #print(f"Writing data: {data.hex()}")
-    #write(spi, address, data)
+    if args[0] == "load":
+        filename = args[1]
+        address = int(args[2], 0) if len(args) > 2 and not args[2].startswith("--") else 0
+        prog.load_file(spi, filename, address)
+        prog.jump(spi, address)
 
-    read_back = read(spi, address, len(data))
-    print(f"Read back: {read_back.hex()}")
+    elif args[0] == "jump":
+        address = int(args[1], 0) if len(args) > 1 and not args[1].startswith("--") else 0
+        print(f"Jumping to 0x{address:08X}")
+        prog.jump(spi, address)
+
+    elif args[0] == "read":
+        address = int(args[1], 0)
+        size = int(args[2], 0)
+        data = prog.read(spi, address, size)
+        print(data.hex())
+    
+    elif args[0] == "monitor":
+        monitor.monitor(spi)
+
+    else:
+        print("Unknown command")
 
 
 if __name__ == "__main__":
