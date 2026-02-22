@@ -10,4 +10,4 @@ testboot/picolibc
 testboot/dump.asm
 testboot/testboot.bin
 testboot/testboot.elf
-spitool/__pycache__
+spitool/__pycache__/

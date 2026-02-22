@@ -4,3 +4,17 @@ set_io spi_sck 15
 set_io spi_cs 16
 set_io gpio_led 21
 set_io reset_btn 39
+
+set_io hyperram_cs_n 36
+set_io hyperram_ck 35
+set_io hyperram_rwds 34
+set_io hyperram_dq[0] 27
+set_io hyperram_dq[1] 32
+set_io hyperram_dq[2] 37
+set_io hyperram_dq[3] 25
+set_io hyperram_dq[4] 23
+set_io hyperram_dq[5] 26
+set_io hyperram_dq[6] 28
+set_io hyperram_dq[7] 31
+set_io hyperram_rst_n 38
+set_io hyperram_ck_n 42

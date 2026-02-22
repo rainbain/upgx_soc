@@ -2,17 +2,17 @@
 # Tool definitions
 #
 
-IVERILOG = iverilog
-VVP = vvp
-YOSYS    = yosys
-NEXTPNR  = nextpnr-ice40
-ICEPACK  = icepack
+VERILATOR = verilator
+YOSYS     = yosys
+NEXTPNR   = nextpnr-ice40
+ICEPACK   = icepack
 
 #
 # Project
 #
 
-TOP = top_level
+TOP        = top_level
+SIM_TOP    = test_mem_hyper
 DEVICE     = up5k
 PACKAGE    = sg48
 
@@ -20,11 +20,11 @@ PACKAGE    = sg48
 # Directory Structure
 #
 
-SRC_DIR = rtl
-TB_DIR = tb
-BUILD_DIR = build
-CONSTR = constraints/up5k.pcf
-
+SRC_DIR    = rtl
+TB_DIR     = tb
+BUILD_DIR  = build
+OBJ_DIR    = $(BUILD_DIR)/obj_dir
+CONSTR     = constraints/up5k.pcf
 
 #
 # Source file collection
@@ -33,13 +33,19 @@ CONSTR = constraints/up5k.pcf
 SRCS = \
 	$(wildcard $(SRC_DIR)/*.sv) \
 	$(wildcard $(SRC_DIR)/cpu/*.sv) \
-	$(wildcard $(SRC_DIR)/soc/*.sv)
-TB   = $(TB_DIR)/test_adder_tb.sv
+	$(wildcard $(SRC_DIR)/soc/*.sv) \
+	$(wildcard $(SRC_DIR)/memory_interface/*.sv)
+
+SIM_SRCS = \
+	$(wildcard $(SRC_DIR)/memory_interface/*.sv)
+
+TB = $(TB_DIR)/test_mem_hyper.sv
 
 #
 # Outputs
 #
-SIM_OUT   = $(BUILD_DIR)/sim.out
+
+SIM_EXE   = $(OBJ_DIR)/V$(SIM_TOP)
 JSON_OUT  = $(BUILD_DIR)/$(TOP).json
 ASC_OUT   = $(BUILD_DIR)/$(TOP).asc
 BIN_OUT   = $(BUILD_DIR)/$(TOP).bin
@@ -47,13 +53,24 @@ BIN_OUT   = $(BUILD_DIR)/$(TOP).bin
 all: $(BIN_OUT)
 
 #
-# Simulation rule
+# Simulation (Verilator)
 #
-sim: $(SIM_OUT)
-	$(VVP) $(SIM_OUT)
+sim: $(SIM_EXE)
+	$(SIM_EXE)
 
-$(SIM_OUT): $(SRCS) $(TB) | $(BUILD_DIR)
-	$(IVERILOG) -g2012 -o $@ $(TB) $(SRCS)
+$(SIM_EXE): $(SIM_SRCS) $(TB) | $(BUILD_DIR)
+	$(VERILATOR) \
+		--cc \
+		--binary \
+		--trace \
+		--build \
+		--assert \
+		--sv \
+		-Wall \
+		--timing \
+		-top-module $(SIM_TOP) \
+		-Mdir $(OBJ_DIR) \
+		$(TB) $(SIM_SRCS)
 
 #
 # Synthesis
@@ -68,9 +85,8 @@ report:
 		stat; \
 	"
 
-
 #
-# Place n route (headless)
+# Place n route
 #
 $(ASC_OUT): $(JSON_OUT) $(CONSTR)
 	$(NEXTPNR) \
@@ -108,7 +124,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 
 .PHONY: all sim clean gui
-
 
 flash: $(BIN_OUT)
 	iceprog -S $(BIN_OUT)

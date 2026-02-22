@@ -2,7 +2,7 @@ from pyftdi.spi import SpiController
 import time
 
 class SpiFtdi:
-    def __init__(self, url="ftdi://ftdi:232h/1", freq=500000):
+    def __init__(self, url="ftdi://ftdi:232h/1", freq=100000):
         self.freq = freq
         self.spi = SpiController()
         self.spi.configure(url)
