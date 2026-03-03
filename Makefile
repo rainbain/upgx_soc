@@ -12,7 +12,7 @@ ICEPACK   = icepack
 #
 
 TOP        = top_level
-SIM_TOP    = test_cpu_cache
+SIM_TOP    = test_mem_hyper
 DEVICE     = up5k
 PACKAGE    = sg48
 
@@ -37,9 +37,9 @@ SRCS = \
 	$(wildcard $(SRC_DIR)/memory_interface/*.sv)
 
 SIM_SRCS = \
-	$(wildcard $(SRC_DIR)/soc/soc_cpu_cache.sv)
+	$(wildcard $(SRC_DIR)/memory_interface/mem_hyper.sv)
 
-TB = $(TB_DIR)/test_cpu_cache.sv
+TB = $(TB_DIR)/test_mem_hyper.sv
 
 #
 # Outputs
@@ -55,6 +55,9 @@ all: $(BIN_OUT)
 #
 # Simulation (Verilator)
 #
+
+# CFlag override likily not needed if verilator updates
+# Latest version, likily a bug
 sim: $(SIM_EXE)
 	$(SIM_EXE)
 
@@ -68,6 +71,7 @@ $(SIM_EXE): $(SIM_SRCS) $(TB) | $(BUILD_DIR)
 		--sv \
 		-Wall \
 		--timing \
+		-CFLAGS "-fcoroutines" \
 		-top-module $(SIM_TOP) \
 		-Mdir $(OBJ_DIR) \
 		$(TB) $(SIM_SRCS)

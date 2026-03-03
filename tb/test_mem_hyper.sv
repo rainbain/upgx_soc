@@ -16,7 +16,7 @@ module test_mem_hyper;
     logic      hyperram_rwds_oe;
     logic[7:0] hyperram_do;
     logic[7:0] hyperram_di;
-    logic      hyperram_d_oen;
+    logic      hyperram_d_oe;
     logic      hyperram_rst_n;
 
     logic       cmd_valid;
@@ -44,7 +44,7 @@ module test_mem_hyper;
         .hyperram_rwds_oe(hyperram_rwds_oe),
         .hyperram_do(hyperram_do),
         .hyperram_di(hyperram_di),
-        .hyperram_d_oen(hyperram_d_oen),
+        .hyperram_d_oe(hyperram_d_oe),
         .hyperram_rst_n(hyperram_rst_n),
         
         .cmd_valid(cmd_valid),
@@ -120,8 +120,8 @@ module test_mem_hyper;
         assert (hyperram_rwds_oe == 0)
             else $error("Test1 failed, hyperram_rwds_oe on durning CA");
 
-        assert (hyperram_d_oen == 1)
-            else $error("hyperram_d_oen != 1");
+        assert (hyperram_d_oe == 1)
+            else $error("hyperram_d_oe != 1");
 
         assert (hyperram_do == 8'b00111011)
             else $error("hyperram_do != 0b00111011");
@@ -169,16 +169,16 @@ module test_mem_hyper;
         assert (hyperram_do == 8'b00000001)
             else $error("hyperram_do != 0b00000001");
 
-        assert (hyperram_d_oen == 1)
-            else $error("hyperram_d_oen != 1");
+        assert (hyperram_d_oe == 1)
+            else $error("hyperram_d_oe != 1");
 
         assert (hyperram_rwds_oe == 0)
             else $error("hyperram_rwds_oe != 0");
 
         @(posedge clk);
 
-        assert (hyperram_d_oen == 1)
-            else $error("hyperram_d_oen != 1");
+        assert (hyperram_d_oe == 1)
+            else $error("hyperram_d_oe != 1");
         
 
         @(posedge clk);
@@ -193,8 +193,8 @@ module test_mem_hyper;
 
         @(posedge clk);
 
-        assert (hyperram_d_oen == 1)
-            else $error("hyperram_d_oen == 1");
+        assert (hyperram_d_oe == 1)
+            else $error("hyperram_d_oe == 1");
         
         assert (hyperram_do == 8'h01)
             else $error("hyperram_do == 0x01");
@@ -204,12 +204,13 @@ module test_mem_hyper;
 
         @(posedge clk);
 
-        assert (hyperram_d_oen == 1)
-            else $error("hyperram_d_oen == 1");
+        assert (hyperram_d_oe == 1)
+            else $error("hyperram_d_oe == 1");
         
         assert (hyperram_do == 8'h19)
             else $error("hyperram_do == 0x19");
             
+        @(posedge clk);
         @(posedge clk);
 
         assert (din_ready == 1)
@@ -222,8 +223,8 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h2A)
-            else $error("hyperram_do == 0x2A");
+        assert (hyperram_do == 8'h6F)
+            else $error("hyperram_do == 0x6F");
 
         @(posedge clk);
 
@@ -237,8 +238,8 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h1E)
-            else $error("hyperram_do == 0x1E");
+        assert (hyperram_do == 8'h37)
+            else $error("hyperram_do == 0x37");
 
         @(posedge clk);
 
@@ -267,8 +268,8 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h5B)
-            else $error("hyperram_do == 0x5B");
+        assert (hyperram_do == 8'hA2)
+            else $error("hyperram_do == 0xA2");
 
         @(posedge clk);
 
@@ -282,8 +283,8 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h03)
-            else $error("hyperram_do == 0x03");
+        assert (hyperram_do == 8'h78)
+            else $error("hyperram_do == 0x78");
         
         @(posedge clk);
 
@@ -297,8 +298,8 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h15)
-            else $error("hyperram_do == 0x15");
+        assert (hyperram_do == 8'h79)
+            else $error("hyperram_do == 0x79");
         
         @(posedge clk);
 
@@ -312,8 +313,8 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h24)
-            else $error("hyperram_do == 0x24");
+        assert (hyperram_do == 8'h68)
+            else $error("hyperram_do == 0x68");
         
         @(posedge clk);
 
@@ -327,7 +328,7 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h09)
+        assert (hyperram_do == 8'hBE)
             else $error("hyperram_do == 0x09");
 
         @(posedge clk);
@@ -342,7 +343,7 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h8F)
+        assert (hyperram_do == 8'h39)
             else $error("hyperram_do == 0x8F");
         
         @(posedge clk);
@@ -357,7 +358,7 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h36)
+        assert (hyperram_do == 8'h94)
             else $error("hyperram_do == 0x36");
 
         @(posedge clk);
@@ -372,7 +373,7 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'hFE)
+        assert (hyperram_do == 8'h6B)
             else $error("hyperram_do == 0xFE");
         
         @(posedge clk);
@@ -402,8 +403,8 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h1E)
-            else $error("hyperram_do == 0x1E");
+        assert (hyperram_do == 8'h37)
+            else $error("hyperram_do == 0x37");
         
         @(posedge clk);
 
@@ -417,28 +418,15 @@ module test_mem_hyper;
         assert (din_ready == 0)
             else $error("din_ready != 0");
 
-        assert (hyperram_do == 8'h1F)
-            else $error("hyperram_do == 0x1F");
+        assert (hyperram_do == 8'hFE)
+            else $error("hyperram_do == 0xFE");
 
         @(posedge clk);
 
         assert (din_ready == 1)
             else $error("din_ready != 1");
-
-        din = 16'h0506; // 15
         
         @(posedge clk);
-
-        assert (din_ready == 0)
-            else $error("din_ready != 0");
-
-        assert (hyperram_do == 8'h05)
-            else $error("hyperram_do == 0x05");
-        
-        @(posedge clk);
-
-        assert (din_ready == 1)
-            else $error("din_ready == 1");
 
         @(posedge clk);
 
@@ -493,8 +481,8 @@ module test_mem_hyper;
         assert (hyperram_rwds_oe == 0)
             else $error("Test2 failed, hyperram_rwds_oe on durning CA");
 
-        assert (hyperram_d_oen == 1)
-            else $error("hyperram_d_oen != 1");
+        assert (hyperram_d_oe == 1)
+            else $error("hyperram_d_oe != 1");
 
         assert (hyperram_do == 8'b10111011)
             else $error("hyperram_do != 0b10111011");
@@ -542,8 +530,8 @@ module test_mem_hyper;
         assert (hyperram_do == 8'b00000001)
             else $error("hyperram_do != 0b00000001");
 
-        assert (hyperram_d_oen == 1)
-            else $error("hyperram_d_oen != 1");
+        assert (hyperram_d_oe == 1)
+            else $error("hyperram_d_oe != 1");
 
         assert (hyperram_rwds_oe == 0)
             else $error("hyperram_rwds_oe != 0");

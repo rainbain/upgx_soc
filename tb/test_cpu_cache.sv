@@ -2,7 +2,7 @@
 
 module test_cpu_cache;
     initial begin
-        int seed = 32'hDEADBEEF;
+        static int seed = 32'hDEADBEEF;
         void'($urandom(seed));
     end
     
@@ -171,6 +171,8 @@ module test_cpu_cache;
 
     // Test sequence
     initial begin
+        int v;
+
         // Reset
         cmd_valid = 0;
         cmd_wren = 0;
@@ -194,6 +196,8 @@ module test_cpu_cache;
         cmd_address = 29'h00000315;
         cmd_wren = 0;
         cmd_valid = 1;
+
+        v = {mem[1706], mem[1707]};
 
         while (!cmd_ready) @(posedge clk);
         @(posedge clk);
@@ -243,8 +247,8 @@ module test_cpu_cache;
         while (!cmd_ready) @(posedge clk);
 
         // Our value should not of been flushed to RAM just yet
-        assert({{mem[1706], mem[1707]}} == 32'hbb01f2c7)
-            else $error("{mem[1706], mem[1707]} == 0xbb01f2c7"); 
+        assert({{mem[1706], mem[1707]}} == v)
+            else $error("{mem[1706], mem[1707]} == %x", v); 
 
         // Read the first value we ever read
         cmd_address = 29'h00000315;
@@ -253,8 +257,8 @@ module test_cpu_cache;
         while (!cmd_ready) @(posedge clk);
 
         // Our value should of been flushed to RAM now
-        assert({{mem[1706], mem[1707]}} == 32'hDE01ADc7)
-            else $error("{mem[1706], mem[1707]} == 0xDE01ADc7"); 
+        assert({{mem[1706], mem[1707]}} == {8'hDE, v[23:16], 8'hAD, v[7:0]})
+            else $error("{mem[1706], mem[1707]} == %x", {8'hDE, v[23:16], 8'hAD, v[7:0]}); 
 
         cmd_valid = 0;
 
@@ -287,6 +291,11 @@ module test_cpu_cache;
             // Random idle gap before issuing command
             while ($urandom_range(0,99) < 30) begin // Random Stall Valid
                 cmd_valid = 0;
+                // We can fill it with random data in our down time surre
+                address = $urandom_range(0, 65535)[28:0];
+                cmd_address = address;
+
+                cmd_wren = $urandom_range(0,1)[0];
                 @(posedge clk);
             end
             cmd_valid = 1;
@@ -314,9 +323,21 @@ module test_cpu_cache;
             end
 
             // Transaction
-            while (!cmd_ready) @(posedge clk);
+            while (!cmd_ready) @(posedge clk) begin
+                // More garbo
+                address = $urandom_range(0, 65535)[28:0];
+                cmd_address = address;
+
+                cmd_wren = $urandom_range(0,1)[0];
+            end
             @(posedge clk);
-            while (!cmd_ready) @(posedge clk);
+            while (!cmd_ready) @(posedge clk) begin
+                // Garbo 2
+                address = $urandom_range(0, 65535)[28:0];
+                cmd_address = address;
+
+                cmd_wren = $urandom_range(0,1)[0];
+            end
         end
 
 

@@ -38,6 +38,11 @@ module mem_hyper(
     output logic[15:0]  dout,
     output logic        dout_valid
 );
+    // Command
+    logic wren;
+    logic as;
+    logic[31:0] address;
+
     // Transfer state
     logic[6:0] transfer_counter;
     logic[3:0] burst_counter;
@@ -50,17 +55,17 @@ module mem_hyper(
     logic[7:0] cad_data[0:5];
     always_comb begin
         // Command / Address
-        cad_data[0][7] = !cmd_wren;
-        cad_data[0][6] = cmd_as;    // Address Space = 0: Memory Space, 1: Register Space
+        cad_data[0][7] = !wren;
+        cad_data[0][6] = as;    // Address Space = 0: Memory Space, 1: Register Space
         cad_data[0][5] = 1;         // Burst Type = Linear Burst
-        cad_data[0][4:0] = cmd_address[31:27];
+        cad_data[0][4:0] = address[31:27];
 
-        cad_data[1] = cmd_address[26:19];
-        cad_data[2] = cmd_address[18:11];
-        cad_data[3] = cmd_address[10:3];
+        cad_data[1] = address[26:19];
+        cad_data[2] = address[18:11];
+        cad_data[3] = address[10:3];
         cad_data[4] = 0;           // Reserved
         cad_data[5][7:3] = 0;      // Reserved
-        cad_data[5][2:0] =  cmd_address[2:0];
+        cad_data[5][2:0] =  address[2:0];
     end
 
     // I/O control of the HyperRAM
@@ -75,8 +80,8 @@ module mem_hyper(
             hyperram_do = cad_data[transfer_counter[2:0]];
         end else begin
             // Data portion
-            hyperram_d_oe = cmd_wren;
-            hyperram_rwds_oe = cmd_wren;
+            hyperram_d_oe = wren;
+            hyperram_rwds_oe = wren;
 
             // Send out on even/odd cycles
             hyperram_do = data_byte_select ? din[15:8] : din[7:0];
@@ -91,7 +96,7 @@ module mem_hyper(
         cmd_ready = !transfer_active;
 
         transfer_data = transfer_counter == data_latency;
-        din_ready = transfer_data & data_byte_select & cmd_wren;
+        din_ready = transfer_data & data_byte_select & wren;
     end
 
     always_ff @ (posedge clk) begin
@@ -103,6 +108,10 @@ module mem_hyper(
         if(cmd_ready & cmd_valid) begin
             transfer_active <= 1;
             transfer_counter <= 0;
+
+            wren <= cmd_wren;
+            as <= cmd_as;
+            address <= cmd_address;
         end
 
         // Transfer C/A
@@ -116,7 +125,7 @@ module mem_hyper(
         data_byte_select <= 0;
         if(transfer_data) begin
             // Receive
-            if(!cmd_wren) begin
+            if(!wren) begin
                 if(!data_byte_select) begin
                     // First Half
                     dout[7:0] <= hyperram_di;
@@ -132,7 +141,7 @@ module mem_hyper(
                 burst_counter <= burst_counter + 1;
                 
                 // End Transfer at end of burst, or if in register space
-                if(burst_counter == 15 || cmd_as) begin
+                if(burst_counter == 15 || as) begin
                     transfer_active <= 0;
                     transfer_counter <= 0;
                     data_byte_select <= 0;
