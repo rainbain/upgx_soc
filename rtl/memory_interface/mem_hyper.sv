@@ -30,7 +30,7 @@ module mem_hyper(
     output logic       cmd_ready,
     input  logic       cmd_wren,         // Write Enable: 0: Read, 1: Write
     input  logic       cmd_as,           // Address Space: 0: Memory (32 byte burst), 1: Registers (2 bytes)
-    input  logic[31:0] cmd_address,      // In units of 16 bits
+    input  logic[25:0] cmd_address,      // In units of 16 bits
 
     input  logic[15:0]  din,             // The first din must become valid at the same time as the command.
     output logic        din_ready,
@@ -41,7 +41,8 @@ module mem_hyper(
     // Command
     logic wren;
     logic as;
-    logic[31:0] address;
+    logic[25:0] address;
+    logic[31:0] full_address;
 
     // Transfer state
     logic[6:0] transfer_counter;
@@ -55,6 +56,8 @@ module mem_hyper(
     logic[7:0] cad_data[0:5];
     always_comb begin
         // Command / Address
+        full_address = {1'b0, address, 5'b00000};
+
         cad_data[0][7] = !wren;
         cad_data[0][6] = as;    // Address Space = 0: Memory Space, 1: Register Space
         cad_data[0][5] = 1;         // Burst Type = Linear Burst
