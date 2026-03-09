@@ -5,15 +5,6 @@ module soc_top(
     input  wire          clk,
     input  wire        rst_n,
 
-    output  wire     spi_miso,
-    input wire     spi_mosi,
-    input wire      spi_sck,
-    input wire        spi_cs,
-
-    input wire[3:0] gpio_in,
-    output wire[3:0] gpio_out,
-    output wire[3:0] gpio_oe,
-
     output logic      hyperram_cs_n,
     output logic      hyperram_ck,
     output logic      hyperram_ck_n,
@@ -81,7 +72,7 @@ module soc_top(
         .clk(clk),
         .rst_n(rst_n),
 
-        .data_latency(7'b12),
+        .data_latency(7'd12),
 
         .hyperram_cs_n(hyperram_cs_n),
         .hyperram_ck(hyperram_ck),

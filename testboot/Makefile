@@ -18,7 +18,7 @@ CFLAGS  = -march=$(ARCH) -mabi=$(ABI) -O2 -Wall -Wextra -I$(PICOLIBC_INC)
 LDFLAGS = -T linker.ld -nostartfiles -static -L$(PICOLIBC_LIB) -lc -lm
 
 TARGET  = testboot
-SRCS    = start.S syscalls.c main.c spi_dbg.c  # add your C files here
+SRCS    = start.S syscalls.c main.c spi_dbg.c
 
 all: $(TARGET).bin
 

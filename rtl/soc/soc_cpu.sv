@@ -6,7 +6,7 @@ module soc_cpu(
     input wire                    rst_n,
 
     output logic         perf_cmd_valid,
-    output input         perf_cmd_ready,
+    output logic         perf_cmd_ready,
     output logic          perf_cmd_wren,
     output logic[28:0] perf_cmd_address,
     output logic[31:0]    perf_cmd_data,
@@ -53,6 +53,10 @@ module soc_cpu(
     logic          softwareInterrupt      = 0;
 
     VexRiscv vexriscv(
+        .clk(clk),
+        .reset(!rst_n),
+
+
         .iBus_cmd_valid(iBus_cmd_valid),
         .iBus_cmd_ready(iBus_cmd_ready),
         .iBus_cmd_payload_pc(iBus_cmd_payload_pc),
@@ -71,9 +75,7 @@ module soc_cpu(
         .dBus_cmd_payload_size(dBus_cmd_payload_size),
         .dBus_rsp_ready(dBus_rsp_ready),
         .dBus_rsp_error(dBus_rsp_error),
-        .dBus_rsp_data(dBus_rsp_data),
-        .clk(clk),
-        .reset(!rst_n)
+        .dBus_rsp_data(dBus_rsp_data)
     );
 
     //
@@ -91,6 +93,9 @@ module soc_cpu(
     logic[31:0] cache_rsp_data;
 
     soc_cpu_cache cache(
+        .clk(clk),
+        .rst_n(rst_n),
+
         .cmd_valid(cache_cmd_valid),
         .cmd_ready(cache_cmd_ready),
         .cmd_wren(cache_cmd_wren),
@@ -176,7 +181,7 @@ module soc_cpu(
             bus_cmd_valid <= 0;
 
             // If not expecting a response, thats end of transfer
-            if(cmd_wren) begin
+            if(bus_cmd_wren) begin
                 iBus_active <= 0;
                 dBus_active <= 0;
             end
