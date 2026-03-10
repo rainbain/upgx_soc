@@ -2,6 +2,8 @@
 CC      = riscv32-unknown-elf-gcc
 OBJCOPY = riscv32-unknown-elf-objcopy
 OBJDUMP = riscv32-unknown-elf-objdump
+PYTHON = python3
+BIN2MEM = ./bin2mem.py
 
 # CPU settings
 ARCH    = rv32i
@@ -20,13 +22,16 @@ LDFLAGS = -T linker.ld -nostartfiles -static -L$(PICOLIBC_LIB) -lc -lm
 TARGET  = testboot
 SRCS    = start.S syscalls.c main.c spi_dbg.c
 
-all: $(TARGET).bin
+all: $(TARGET).bin $(TARGET).mem
 
 $(TARGET).elf: $(SRCS)
 	$(CC) $(CFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
 $(TARGET).bin: $(TARGET).elf
 	$(OBJCOPY) -O binary $< $@
+
+$(TARGET).mem: $(TARGET).bin
+	$(PYTHON) $(BIN2MEM) --bytes 2 $< $@
 
 disasm: $(TARGET).elf
 	$(OBJDUMP) -d $<

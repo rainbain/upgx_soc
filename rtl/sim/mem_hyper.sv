@@ -60,11 +60,12 @@ module mem_hyper(
             wren <= cmd_wren;
             as <= cmd_as;
             address <= cmd_address;
+            burst_counter <= 0;
         end
 
-        // Read Data
+        // Write Data
         din_ready <= 0;
-        if(!cmd_ready && !wren) begin
+        if(!cmd_ready && wren) begin
             din_ready <= 1;
             if(din_ready) begin
                 memory[burst_address] <= din;
@@ -77,17 +78,15 @@ module mem_hyper(
             end
         end
 
-        // Write Data
+        // Read Data
         dout_valid <= 0;
-        if(!cmd_ready && wren) begin
-            if(din_ready) begin
-                dout_valid <= 1;
-                dout <= memory[burst_address];
-                burst_counter <= burst_counter + 1;
+        if(!cmd_ready && !wren) begin
+            dout_valid <= 1;
+            dout <= memory[burst_address];
+            burst_counter <= burst_counter + 1;
 
-                if(burst_counter == 15) begin
-                    cmd_ready <= 1;
-                end
+            if(burst_counter == 15) begin
+                cmd_ready <= 1;
             end
         end
 

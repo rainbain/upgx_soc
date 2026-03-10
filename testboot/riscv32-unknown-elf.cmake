@@ -3,9 +3,9 @@ set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR riscv32)
 
 # Specify cross compiler
-set(CMAKE_C_COMPILER   riscv64-unknown-elf-gcc)
-set(CMAKE_CXX_COMPILER riscv64-unknown-elf-g++)
-set(CMAKE_ASM_COMPILER riscv64-unknown-elf-gcc)
+set(CMAKE_C_COMPILER   riscv32-unknown-elf-gcc)
+set(CMAKE_CXX_COMPILER riscv32-unknown-elf-g++)
+set(CMAKE_ASM_COMPILER riscv32-unknown-elf-gcc)
 
 # Specify compiler flags
 set(CMAKE_C_FLAGS        "-march=rv32i -mabi=ilp32 -O2 -Wall -Wextra")
