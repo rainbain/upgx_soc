@@ -211,5 +211,10 @@ module soc_cpu(
         idle = !dBus_active && !iBus_active;
         dBus_cmd_ready = idle;
         iBus_cmd_ready = idle && !dBus_cmd_valid;
+
+        iBus_rsp_payload_inst = bus_rsp_data;
+        dBus_rsp_data = bus_rsp_data;
+
+        bus_cmd_ready = cache_cmd_ready;
     end
 endmodule
