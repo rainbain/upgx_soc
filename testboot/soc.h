@@ -7,7 +7,7 @@
  * ============================================================ */
 
 #define SPI_BASE        (0x11000000UL)
-#define GPIO_BASE       (0x12000000UL)
+#define GPIO_BASE       (0x80000000UL)
 
 /* ============================================================
  * SPI Peripheral
@@ -94,9 +94,9 @@ typedef struct
 
 typedef struct
 {
-    volatile uint32_t DIR;      /* 0x00 */
-    volatile uint32_t OUT;      /* 0x04 */
-    volatile uint32_t IN;       /* 0x08 */
+    volatile uint32_t OUT;      /* 0x00 */
+    volatile uint32_t IN;       /* 0x04 */
+    volatile uint32_t DIR;      /* 0x08 */
 } GPIO_TypeDef;
 
 

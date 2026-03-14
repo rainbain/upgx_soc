@@ -5,28 +5,33 @@
  */
 
  `timescale 1ns/1ps
+ `default_nettype none
 
 module soc_spi(
-    input  wire           clk,
-    input  wire            cs,
-    input wire   write_enable,
-    input  wire[9:0]  address,
-    input  wire[31:0]  data_in,
-    output wire[31:0] data_out,
-    output wire         ready,
-    output wire     interrupt,
-    output wire        spi_miso,
-    input wire       spi_mosi,
-    input wire        spi_sck,
-    input wire          spi_cs
-);
-    // Make each 8 bit register appear as a 32 bit word.
-    wire[7:0] reg_addr = address[9:2];
-    wire[7:0] reg_data_in = data_in[7:0];
-    wire[7:0] reg_data_out;
-    assign data_out[7:0] = reg_data_out;
-    assign data_out[31:8] = 24'b0;
+    input wire clk,
 
+    input  logic            valid,
+    output logic            ready,
+    input  logic             wren,
+    input  logic[15:0]    address,
+    input  logic[31:0] write_data,
+    output logic[31:0]  read_data,
+
+    output logic         spi_miso,
+    input logic          spi_mosi,
+    input logic           spi_sck,
+    input logic            spi_cs
+);
+    logic[7:0] reg_addr;
+    logic[7:0] reg_data_in;
+    logic[7:0] reg_data_out;
+    always_comb begin
+        reg_addr = address[7:0];
+        reg_data_in = write_data[7:0];
+        read_data = {24'b0, reg_data_out};
+    end
+
+    wire SPIIRQ;
     wire SPIWKUP;
     wire SOE;
     wire MOE;
@@ -42,8 +47,8 @@ module soc_spi(
 
     SB_SPI sb_spi_inst(
         .SBCLKI(clk),
-        .SBRWI(write_enable),
-        .SBSTBI(cs),
+        .SBRWI(wren),
+        .SBSTBI(valid),
         .SBADRI0(reg_addr[0]),
         .SBADRI1(reg_addr[1]),
         .SBADRI2(reg_addr[2]),
@@ -69,7 +74,7 @@ module soc_spi(
         .SBDATO6(reg_data_out[6]),
         .SBDATO7(reg_data_out[7]),
         .SBACKO(ready),
-        .SPIIRQ(interrupt),
+        .SPIIRQ(SPIIRQ),
         .SPIWKUP(SPIWKUP),
         .MI(MI),
         .SO(spi_miso),

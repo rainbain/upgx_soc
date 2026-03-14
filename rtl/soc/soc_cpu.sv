@@ -6,12 +6,12 @@ module soc_cpu(
     input wire                    rst_n,
 
     output logic         perf_cmd_valid,
-    output logic         perf_cmd_ready,
+    input  logic         perf_cmd_ready,
     output logic          perf_cmd_wren,
     output logic[28:0] perf_cmd_address,
     output logic[31:0]    perf_cmd_data,
     
-    input logic          perf_rsp_valid,
+    input logic           perf_rsp_valid,
     input logic[31:0]     perf_rsp_data,
 
 
@@ -139,6 +139,8 @@ module soc_cpu(
         cache_cmd_data = bus_cmd_data;
         cache_cmd_mask = bus_cmd_mask;
 
+        bus_cmd_ready = perf_select ? perf_cmd_ready : cache_cmd_ready;
+
         bus_rsp_valid = perf_rsp_valid | cache_rsp_valid;
         bus_rsp_data = perf_select ? perf_rsp_data : cache_rsp_data;
     end
@@ -214,7 +216,5 @@ module soc_cpu(
 
         iBus_rsp_payload_inst = bus_rsp_data;
         dBus_rsp_data = bus_rsp_data;
-
-        bus_cmd_ready = cache_cmd_ready;
     end
 endmodule

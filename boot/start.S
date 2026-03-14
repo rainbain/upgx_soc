@@ -1,7 +1,7 @@
 .section .text.start
 .global _start
 
-#define SPI_BASE  (0x11000000)
+#define SPI_BASE  (0x80080000)
 #define SPI_CR0   (0b1000 << 2)
 #define SPI_CR1   (0b1001 << 2)
 #define SPI_CR2   (0b1010 << 2)
@@ -41,10 +41,10 @@
 #define SPI_SR_MDF             (1<<0)             // Mode Fault
 
 
-#define GPIO_BASE (0x12000000)
-#define GPIO_DIR  (0)
-#define GPIO_OUT  (4)
-#define GPIO_IN   (8)
+#define GPIO_BASE (0x80040000)
+#define GPIO_OUT  (0)
+#define GPIO_IN   (4)
+#define GPIO_DIR  (8)
 
 /* Config */
 #define CONFIG_SPI_CR0 (0)
@@ -65,6 +65,12 @@
 #define RESP_BAD_CODE 0xAA
 
 _start:
+    /* LED ON */
+    li x3, GPIO_BASE
+    li x1, 0b0001
+    sw x1, GPIO_OUT(x3)
+    sw x1, GPIO_DIR(x3)
+
     /* Load SPI Config */
     li x3, SPI_BASE
 

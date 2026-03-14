@@ -2,18 +2,27 @@
 `default_nettype none
 
 module soc_top(
-    input  wire          clk,
-    input  wire        rst_n,
+    input  wire                     clk,
+    input  wire                   rst_n,
 
-    output logic      hyperram_cs_n,
-    output logic      hyperram_ck,
-    output logic      hyperram_ck_n,
+    output logic          hyperram_cs_n,
+    output logic            hyperram_ck,
+    output logic          hyperram_ck_n,
     output logic      hyperram_rwds_out,
-    output logic      hyperram_rwds_oe,
-    output logic[7:0] hyperram_do,
-    input  logic[7:0] hyperram_di,
-    output logic      hyperram_d_oe,
-    output logic      hyperram_rst_n
+    output logic       hyperram_rwds_oe,
+    output logic[7:0]       hyperram_do,
+    input  logic[7:0]       hyperram_di,
+    output logic          hyperram_d_oe,
+    output logic         hyperram_rst_n,
+
+    output logic[3:0]          gpio_out,
+    input logic[3:0]            gpio_in,
+    output logic[3:0]           gpio_oe,
+
+    output logic               spi_miso,
+    input  logic               spi_mosi,
+    input  logic                spi_sck,
+    input  logic                 spi_cs
 );
     //
     // Main CPU
@@ -97,7 +106,28 @@ module soc_top(
         .dout_valid(mem_dout_valid)
     );
 
+    soc_perf perf(
+        .clk(clk),
+        .rst_n(rst_n),
 
+        .cmd_valid(perf_cmd_valid),
+        .cmd_ready(perf_cmd_ready),
+        .cmd_wren(perf_cmd_wren),
+        .cmd_address(perf_cmd_address),
+        .cmd_data(perf_cmd_data),
+
+        .rsp_valid(perf_rsp_valid),
+        .rsp_data(perf_rsp_data),
+
+        .gpio_out(gpio_out),
+        .gpio_in(gpio_in),
+        .gpio_oe(gpio_oe),
+
+        .spi_miso(spi_miso),
+        .spi_mosi(spi_mosi),
+        .spi_sck(spi_sck),
+        .spi_cs(spi_cs)
+    );
 
 
 endmodule

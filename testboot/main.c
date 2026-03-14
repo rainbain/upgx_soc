@@ -27,7 +27,7 @@ typedef struct
 #define DEMOMEM   ((demomem_t *) 0x13000000UL)
 
 void delay() {
-    for(int i = 0; i < 10000; i++) {
+    for(int i = 0; i < 100; i++) {
         __asm__ volatile ("nop");
     }
 }
@@ -35,6 +35,16 @@ void delay() {
 const char msg[] = "My dad was the type who believed in strong swearing.\0\0\0";
 
 int main() {
+    GPIO->DIR = 0b1111;
+    while(true) {
+        GPIO->OUT = 0b1111;
+        delay();
+        GPIO->OUT = 0b0000;
+        delay();
+    }
+
+    return 0;
+
     spi_dbg_initialize();
 
     // Write Config Register 0

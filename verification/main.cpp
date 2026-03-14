@@ -55,13 +55,19 @@ int main(int argc, char** argv) {
     top->rst_n = 1;
     step();
 
-    bool led = 0;
+    int gpio = 0;
 
     // Clock forever until Ctrl-C
     while (running) {
         top->clk = 1;
 
         step();
+
+        int new_gpio = top->gpio_out;
+        if(new_gpio != gpio) {
+            printf("GPIO: %d\n", new_gpio);
+        }
+        gpio = new_gpio;
 
         top->clk = 0;
         step();

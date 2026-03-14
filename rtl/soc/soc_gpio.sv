@@ -1,38 +1,54 @@
 `timescale 1ns/1ps
+`default_nettype none
 
 module soc_gpio(
-    input  wire             clk, // Clock
-    input  wire           rst_n, // Reset Active Low
-    input  wire              cs, // Chip Select
-    input  wire            wren, // Write Enable
-    input  wire[9:0]       addr, // Address
-    input  wire[31:0]   data_in, // Data In
-    output wire[31:0]  data_out, // Data Out
+    input wire                clk,
+    input wire              rst_n,
 
-    output reg[3:0]   gpio_out,
-    output reg[3:0]    gpio_oe,
-    input wire[3:0]    gpio_in
+    input  logic             valid,
+    output logic             ready,
+    input  logic              wren,
+    input  logic[15:0]     address,
+    input  logic[31:0]  write_data,
+    output logic[31:0]   read_data,
+
+    output logic[3:0]     gpio_out,
+    input  logic[3:0]      gpio_in,
+    output logic[3:0]      gpio_oe
 );
-    wire[3:0] reg_addr = addr[5:2];
 
-    assign data_out[3:0] = !wren ? (reg_addr == 4'b0000) ? gpio_oe :
-                                   (reg_addr == 4'b0001) ? gpio_in :
-                                   (reg_addr == 4'b0010) ? gpio_in : 0 : 0;
-    assign data_out[31:4] = 28'b0;
+    always_comb begin
+        ready = 1'b1; // Always 1 cycle.
+    end
 
-    always @ (posedge clk) begin
+    // Address decoder
+    wire[1:0] reg_addr  = address[1:0];
+    wire      REG_OUT   = reg_addr == 2'h0;
+    wire      REG_IN    = reg_addr == 2'h1;
+    wire      REG_OE    = reg_addr == 2'h2;
+
+    // Register Read
+    always_comb begin
+        if(REG_OUT)
+            read_data = {28'd0, gpio_out };
+        else if(REG_IN)
+            read_data = {28'd0, gpio_in };
+        else
+            read_data = {28'd0, gpio_oe };
+    end
+
+
+    always_ff @ (posedge clk) begin
+        if(valid && wren) begin
+            if(REG_OUT)
+                gpio_out <= write_data[3:0];
+            else if(REG_OE)
+                gpio_oe <= write_data[3:0];
+        end
+
         if(~rst_n) begin
-            // Reset logic included to prevent GPIO related explosions
-            gpio_oe <= 4'b0010;
-            gpio_out <= 4'b0010;
-        end else begin
-            if(cs) begin
-                if(reg_addr == 4'b0000) begin
-                    if(wren) gpio_oe <= data_in[3:0];
-                end else if(reg_addr == 4'b0001) begin
-                    if(wren) gpio_out <= data_in[3:0];
-                end
-            end
+            gpio_oe <= 4'b0;
         end
     end
+
 endmodule
