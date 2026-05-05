@@ -24,7 +24,12 @@ module soc_cpu(
     input  logic          mem_din_ready,
 
     input  logic[15:0]         mem_dout,
-    input  logic         mem_dout_valid
+    input  logic         mem_dout_valid,
+
+    input  logic       mnt_cmd_valid,
+    output logic       mnt_cmd_ready,
+    input  logic[2:0]  mnt_cmd_index,
+    input  logic       mnt_cmd_flush
 );
     //
     // VexRISCV CPU Core
@@ -115,7 +120,12 @@ module soc_cpu(
         .mem_din_ready(mem_din_ready),
 
         .mem_dout(mem_dout),
-        .mem_dout_valid(mem_dout_valid)
+        .mem_dout_valid(mem_dout_valid),
+
+        .mnt_cmd_valid(mnt_cmd_valid),
+        .mnt_cmd_ready(mnt_cmd_ready),
+        .mnt_cmd_index(mnt_cmd_index),
+        .mnt_cmd_flush(mnt_cmd_flush)
     );
 
     //

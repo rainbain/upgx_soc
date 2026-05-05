@@ -20,7 +20,13 @@ module soc_spi(
     output logic         spi_miso,
     input logic          spi_mosi,
     input logic           spi_sck,
-    input logic            spi_cs
+    input logic            spi_cs,
+
+    `ifdef VERILATOR
+    output logic[7:0] spi_sim_tx,
+    input  logic[7:0] spi_sim_rx,
+    input  logic      spi_sim_transfer
+    `endif
 );
     logic[7:0] reg_addr;
     logic[7:0] reg_data_in;
@@ -92,7 +98,13 @@ module soc_spi(
         .MCSNOE0(MCSNOE0),
         .MCSNOE1(MCSNOE1),
         .MCSNOE2(MCSNOE2),
-        .MCSNOE3(MCSNOE3)
+        .MCSNOE3(MCSNOE3),
+
+        `ifdef VERILATOR
+        .sim_tx(spi_sim_tx),
+        .sim_rx(spi_sim_rx),
+        .sim_transfer(spi_sim_transfer)
+        `endif
     );
 
 

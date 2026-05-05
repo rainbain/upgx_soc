@@ -14,6 +14,14 @@ module soc_perf(
     output logic         rsp_valid,
     output logic[31:0]    rsp_data,
 
+    output logic       mnt_cmd_valid,
+    input  logic       mnt_cmd_ready,
+    output logic[2:0]  mnt_cmd_index,
+    output logic       mnt_cmd_flush,
+
+    output logic[6:0]  mem_data_latency,
+    output logic       mem_as,
+
     output logic[3:0]     gpio_out,
     input  logic[3:0]      gpio_in,
     output logic[3:0]      gpio_oe,
@@ -21,7 +29,13 @@ module soc_perf(
     output logic          spi_miso,
     input  logic          spi_mosi,
     input  logic           spi_sck,
-    input  logic            spi_cs
+    input  logic            spi_cs,
+    
+    `ifdef VERILATOR
+    output logic[7:0] spi_sim_tx,
+    input  logic[7:0] spi_sim_rx,
+    input  logic      spi_sim_transfer
+    `endif
 );
 
     //
@@ -81,6 +95,11 @@ module soc_perf(
     logic             rom_ready;
     logic[31:0]   rom_read_data;
 
+    logic            mem_select;
+    logic             mem_valid;
+    logic             mem_ready;
+    logic[31:0]   mem_read_data;
+
     logic           gpio_select;
     logic            gpio_valid;
     logic            gpio_ready;
@@ -95,17 +114,22 @@ module soc_perf(
         rom_select = perf_select == 4'h0;
         rom_valid = rom_select & perf_valid;
 
-        gpio_select = perf_select == 4'h1;
+        mem_select = perf_select == 4'h1;
+        mem_valid = mem_select & perf_valid;
+
+        gpio_select = perf_select == 4'h2;
         gpio_valid = gpio_select & perf_valid;
 
-        spi_select = perf_select == 4'h2;
+        spi_select = perf_select == 4'h3;
         spi_valid = spi_select & perf_valid;
 
-        perf_ready = rom_select ? rom_valid :
-                    gpio_select ? gpio_valid :
-                    spi_select ? spi_valid :
+        perf_ready = rom_select ? rom_ready :
+                     mem_select ? mem_ready :
+                    gpio_select ? gpio_ready :
+                    spi_select ? spi_ready :
                     1'b1;
         perf_read_data = rom_select ? rom_read_data :
+                         mem_select ? mem_read_data :
                          gpio_select ? gpio_read_data :
                          spi_read_data;
     end
@@ -120,6 +144,28 @@ module soc_perf(
         .ready(rom_ready),
         .address(perf_address),
         .read_data(rom_read_data)
+    );
+
+    //
+    // Memory Control Interface
+    //
+    soc_memctl memctl(
+        .clk(clk),
+        
+        .valid(mem_valid),
+        .ready(mem_ready),
+        .wren(perf_wren),
+        .address(perf_address),
+        .read_data(mem_read_data),
+        .write_data(perf_write_data),
+
+        .mnt_cmd_valid(mnt_cmd_valid),
+        .mnt_cmd_ready(mnt_cmd_ready),
+        .mnt_cmd_index(mnt_cmd_index),
+        .mnt_cmd_flush(mnt_cmd_flush),
+
+        .mem_data_latency(mem_data_latency),
+        .mem_as(mem_as)
     );
 
     //
@@ -157,7 +203,13 @@ module soc_perf(
         .spi_miso(spi_miso),
         .spi_mosi(spi_mosi),
         .spi_sck(spi_sck),
-        .spi_cs(spi_cs)
+        .spi_cs(spi_cs),
+
+        `ifdef VERILATOR
+        .spi_sim_tx(spi_sim_tx),
+        .spi_sim_rx(spi_sim_rx),
+        .spi_sim_transfer(spi_sim_transfer)
+        `endif
     );
 
 endmodule

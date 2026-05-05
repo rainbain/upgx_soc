@@ -20,6 +20,10 @@ module SB_SPRAM256KA(
     input  wire        POWEROFF
 );
 
+    // Accept unused
+    logic _unused_ok;
+    assign _unused_ok = &{STANDBY, SLEEP, POWEROFF};
+
     reg[15:0] memory[0:16383];
 
     always @ (posedge CLOCK) begin

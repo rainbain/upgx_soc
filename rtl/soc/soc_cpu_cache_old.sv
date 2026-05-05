@@ -28,7 +28,12 @@ module soc_cpu_cache(
     input  logic       mem_din_ready,
 
     input  logic[15:0] mem_dout,
-    input  logic       mem_dout_valid
+    input  logic       mem_dout_valid,
+
+    input  logic       mnt_cmd_valid,
+    output logic       mnt_cmd_ready,
+    input  logic[2:0]  mnt_cmd_index,
+    input  logic       mnt_cmd_flush
 );
 
     //
@@ -51,8 +56,8 @@ module soc_cpu_cache(
         logic[22:0] tag;
     } cache_tag_entry_t;
 
-    cache_tag_entry_t   tag_store[0:7];
-    logic[31:0]       cache_store[0:7][0:7];
+    logic[24:0]       tag_store[0:7];
+    logic[31:0]       cache_store[0:63];
 
     //
     // Cache Controller
@@ -77,6 +82,8 @@ module soc_cpu_cache(
     cache_tag_entry_t lookup_tag;
     logic lookup_tag_hit;
 
+    logic mnt_invalidate;
+
     always_comb begin
         cmd_ready = ~command_active;
 
@@ -84,10 +91,10 @@ module soc_cpu_cache(
         lookup_tag_hit = lookup_tag.valid && (lookup_tag.tag == cmd_addr_tag_store);
 
         // Refill in the event we missed
-        cache_refill = !lookup_tag_hit && transfer_active;
+        cache_refill = (!lookup_tag_hit && transfer_active) || mnt_invalidate;
 
         // Flush in the event were about to refill and our line is dirty
-        cache_flush = cache_refill && lookup_tag.dirty;
+        cache_flush = (cache_refill && lookup_tag.dirty);
 
         // Response following cache lookup
         rsp_data = lookup_data;
@@ -98,6 +105,9 @@ module soc_cpu_cache(
         mem_cmd_addr = {cache_flush ? lookup_tag.tag : cmd_addr_tag_store, cmd_addr_index_store};
         mem_cmd_valid = (cache_refill || cache_flush) && !cache_lookup && !memory_active;
         mem_cmd_wren = cache_flush;
+
+        // Maintince
+        mnt_cmd_ready = !cmd_valid && !command_active;
     end
 
     always @ (posedge clk) begin
@@ -113,11 +123,19 @@ module soc_cpu_cache(
             command_active <= 1;
         end
 
+        // Accept maintance command
+        if(mnt_cmd_ready && mnt_cmd_valid) begin
+            command_active <= 1;
+            cmd_addr_index_store <= mnt_cmd_index;
+            mnt_invalidate <= 1;
+            lookup_tag.dirty <= mnt_cmd_flush;
+        end
+
         // Accept Transfer
         if(cache_lookup) begin
             // Lookup value from cache
             if(!cmd_wren_store)
-                lookup_data <= cache_store[cmd_addr_index_store][cmd_addr_offset_store];
+                lookup_data <= cache_store[{cmd_addr_index_store, cmd_addr_offset_store}];
             
             lookup_tag <= tag_store[cmd_addr_index_store];
             transfer_active <= 1;
@@ -129,13 +147,16 @@ module soc_cpu_cache(
             // Write data if needed
             if(cmd_wren_store) begin
                 // Mark line dirty if needed
-                tag_store[cmd_addr_index_store].valid <= lookup_tag.valid;
-                tag_store[cmd_addr_index_store].dirty <= 1'b1;
-                tag_store[cmd_addr_index_store].tag   <= lookup_tag.tag;
-                if(cmd_mask_store[3]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][31:24] <= cmd_data_store[31:24];
-                if(cmd_mask_store[2]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][23:16] <= cmd_data_store[23:16];
-                if(cmd_mask_store[1]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][15:8] <= cmd_data_store[15:8];
-                if(cmd_mask_store[0]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][7:0] <= cmd_data_store[7:0];
+                tag_store[cmd_addr_index_store] <= {
+                    lookup_tag.valid, // Valid
+                    1'b1,             // Dirty
+                    lookup_tag.tag    // Tag
+                };
+                cache_store[{cmd_addr_index_store, cmd_addr_offset_store}] <= cmd_data_store;
+                //if(cmd_mask_store[3]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][31:24] <= cmd_data_store[31:24];
+                //if(cmd_mask_store[2]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][23:16] <= cmd_data_store[23:16];
+                //if(cmd_mask_store[1]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][15:8] <= cmd_data_store[15:8];
+                //if(cmd_mask_store[0]) cache_store[cmd_addr_index_store][cmd_addr_offset_store][7:0] <= cmd_data_store[7:0];
             end
 
             transfer_active <= 0;
@@ -152,16 +173,21 @@ module soc_cpu_cache(
 
         // Send outgoing, valid use to send first transfer
         if((!mem_din_valid || mem_din_ready) & cache_flush) begin
-            if(maintenance_counter[0])
-                mem_din <= cache_store[cmd_addr_index_store][maintenance_counter[3:1]][15:0];
-            else
-                mem_din <= cache_store[cmd_addr_index_store][maintenance_counter[3:1]][31:16];
+            //if(maintenance_counter[0])
+                //mem_din <= cache_store[{cmd_addr_index_store, maintenance_counter[3:1]}];
+            //else
+                //mem_din <= cache_store[{cmd_addr_index_store, maintenance_counter[3:1]}];
 
             // Flush compleat
             if(maintenance_counter == 0 && mem_din_valid) begin
                 // Clear dirty flag
                 lookup_tag.dirty <= 0;
                 memory_active <= 0;
+                mnt_invalidate <= 0;
+
+                // If maintence, were done
+                if(mnt_invalidate)
+                    command_active <= 0;
             end
 
             maintenance_counter <= maintenance_counter + 1;
@@ -172,20 +198,30 @@ module soc_cpu_cache(
         // Next Incoming
         if(mem_dout_valid & cache_refill) begin
             if(maintenance_counter[0])
-                cache_store[cmd_addr_index_store][maintenance_counter[3:1]][15:0] <= mem_dout;
-            else
-                cache_store[cmd_addr_index_store][maintenance_counter[3:1]][31:16] <= mem_dout;
+                cache_store[{cmd_addr_index_store, maintenance_counter[3:1]}] <= {mem_dout, 16'h0};
+            //else
+            //    cache_store[cmd_addr_index_store][maintenance_counter[3:1]][31:16] <= mem_dout;
             
             // Refill Compleat
             if(maintenance_counter == 15) begin
                 // Own new tag
-                tag_store[cmd_addr_index_store].valid <= 1'b1;
-                tag_store[cmd_addr_index_store].dirty <= 1'b0;
-                tag_store[cmd_addr_index_store].tag   <= cmd_addr_tag_store;
+                // In the case of cache maintnece, ignore setting the new tag.
+                if(!mnt_invalidate) begin
+                    tag_store[cmd_addr_index_store] <= {
+                        1'b1,              // Valid
+                        1'b0,              // Dirty
+                        cmd_addr_tag_store // Tag
+                    };
+                end
 
                 // Lookup new tag
                 cache_lookup <= 1;
                 memory_active <= 0;
+                mnt_invalidate <= 0;
+
+                // If maintence, were done
+                if(mnt_invalidate)
+                    command_active <= 0;
             end
 
             maintenance_counter <= maintenance_counter + 1;
@@ -196,16 +232,19 @@ module soc_cpu_cache(
             cache_lookup <= 0;
             memory_active <= 0;
             command_active <= 0;
-
-            tag_store[0] <= 0;
-            tag_store[1] <= 0;
-            tag_store[2] <= 0;
-            tag_store[3] <= 0;
-            tag_store[4] <= 0;
-            tag_store[5] <= 0;
-            tag_store[6] <= 0;
-            tag_store[7] <= 0;
+            mnt_invalidate <= 0;
         end
+    end
+
+    initial begin
+        tag_store[0] = 0;
+        tag_store[1] = 0;
+        tag_store[2] = 0;
+        tag_store[3] = 0;
+        tag_store[4] = 0;
+        tag_store[5] = 0;
+        tag_store[6] = 0;
+        tag_store[7] = 0;
     end
 
 endmodule

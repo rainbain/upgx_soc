@@ -22,7 +22,13 @@ module soc_top(
     output logic               spi_miso,
     input  logic               spi_mosi,
     input  logic                spi_sck,
-    input  logic                 spi_cs
+    input  logic                 spi_cs,
+
+    `ifdef VERILATOR
+    output logic[7:0] spi_sim_tx,
+    input  logic[7:0] spi_sim_rx,
+    input  logic      spi_sim_transfer
+    `endif
 );
     //
     // Main CPU
@@ -37,6 +43,10 @@ module soc_top(
     logic          perf_rsp_valid;
     logic[31:0]     perf_rsp_data;
 
+    logic       mnt_cmd_valid;
+    logic       mnt_cmd_ready;
+    logic[2:0]  mnt_cmd_index;
+    logic       mnt_cmd_flush;
 
     logic          mem_cmd_valid;
     logic          mem_cmd_ready;
@@ -71,17 +81,25 @@ module soc_top(
         .mem_din_ready(mem_din_ready),
 
         .mem_dout(mem_dout),
-        .mem_dout_valid(mem_dout_valid)
+        .mem_dout_valid(mem_dout_valid),
+
+        .mnt_cmd_valid(mnt_cmd_valid),
+        .mnt_cmd_ready(mnt_cmd_ready),
+        .mnt_cmd_index(mnt_cmd_index),
+        .mnt_cmd_flush(mnt_cmd_flush)
     );
 
     //
     // External Memory Bus
     //
+    logic[6:0]  mem_data_latency;
+    logic       mem_as;
+
     mem_hyper mem(
         .clk(clk),
         .rst_n(rst_n),
 
-        .data_latency(7'd12),
+        .data_latency(mem_data_latency),
 
         .hyperram_cs_n(hyperram_cs_n),
         .hyperram_ck(hyperram_ck),
@@ -96,7 +114,7 @@ module soc_top(
         .cmd_valid(mem_cmd_valid),
         .cmd_ready(mem_cmd_ready),
         .cmd_wren(mem_cmd_wren),
-        .cmd_as(1'b0),
+        .cmd_as(mem_as),
         .cmd_address(mem_cmd_addr),
         
         .din(mem_din),
@@ -119,6 +137,14 @@ module soc_top(
         .rsp_valid(perf_rsp_valid),
         .rsp_data(perf_rsp_data),
 
+        .mnt_cmd_valid(mnt_cmd_valid),
+        .mnt_cmd_ready(mnt_cmd_ready),
+        .mnt_cmd_index(mnt_cmd_index),
+        .mnt_cmd_flush(mnt_cmd_flush),
+
+        .mem_data_latency(mem_data_latency),
+        .mem_as(mem_as),
+
         .gpio_out(gpio_out),
         .gpio_in(gpio_in),
         .gpio_oe(gpio_oe),
@@ -126,7 +152,13 @@ module soc_top(
         .spi_miso(spi_miso),
         .spi_mosi(spi_mosi),
         .spi_sck(spi_sck),
-        .spi_cs(spi_cs)
+        .spi_cs(spi_cs),
+
+        `ifdef VERILATOR
+        .spi_sim_tx(spi_sim_tx),
+        .spi_sim_rx(spi_sim_rx),
+        .spi_sim_transfer(spi_sim_transfer)
+        `endif
     );
 
 

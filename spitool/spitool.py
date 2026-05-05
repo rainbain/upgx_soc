@@ -8,9 +8,8 @@ import sys
 def create_spi(args):
     if "--net" in args:
         idx = args.index("--net")
-        host = args[idx + 1]
-        port = int(args[idx + 2])
-        return SpiNetwork(host, port)
+        address = args[idx + 1]
+        return SpiNetwork(address)
     else:
         return SpiFtdi()
 
@@ -20,10 +19,10 @@ def main():
 
     if not args:
         print("Usage:")
-        print("  spitool.py load file.bin [address] [--net host port]")
-        print("  spitool.py jump [address] [--net host port]")
-        print("  spitool.py read address size [--net host port]")
-        print("  spitool.py monitor [--net host port]")
+        print("  spitool.py load file.bin [address] [--net address]")
+        print("  spitool.py jump [address] [--net host address]")
+        print("  spitool.py read address size [--net host address]")
+        print("  spitool.py monitor [--net host address]")
         return
 
     spi = create_spi(args)

@@ -6,8 +6,8 @@
  * Base Addresses
  * ============================================================ */
 
-#define SPI_BASE        (0x11000000UL)
-#define GPIO_BASE       (0x80000000UL)
+#define SPI_BASE        (0x80080000UL)
+#define GPIO_BASE       (0x80040000UL)
 
 /* ============================================================
  * SPI Peripheral

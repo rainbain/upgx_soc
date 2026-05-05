@@ -22,7 +22,13 @@ module top_level_sim (
     output logic               spi_miso,
     input  logic               spi_mosi,
     input  logic                spi_sck,
-    input  logic                 spi_cs
+    input  logic                 spi_cs,
+
+    `ifdef VERILATOR
+    output logic[7:0] spi_sim_tx,
+    input  logic[7:0] spi_sim_rx,
+    input  logic      spi_sim_transfer
+    `endif
 );
     soc_top soc_top(
         .clk(clk),
@@ -45,7 +51,13 @@ module top_level_sim (
         .spi_miso(spi_miso),
         .spi_mosi(spi_mosi),
         .spi_sck(spi_sck),
-        .spi_cs(spi_cs)
+        .spi_cs(spi_cs),
+
+        `ifdef VERILATOR
+        .spi_sim_tx(spi_sim_tx),
+        .spi_sim_rx(spi_sim_rx),
+        .spi_sim_transfer(spi_sim_transfer)
+        `endif
     );
 
 endmodule

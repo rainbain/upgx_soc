@@ -4,6 +4,9 @@
 #include "verilated_vcd_c.h"
 #include "Vtop_level_sim.h"
 
+#include "spi_sim.h"
+#include "spi_server.h"
+
 #include <csignal>
 #include <atomic>
 
@@ -15,6 +18,8 @@ void signal_handler(int) {
 
 Vtop_level_sim* top;
 VerilatedVcdC* tfp;
+SpiSim* spi;
+SpiServer* server;
 
 uint64_t main_time = 0;
 
@@ -32,8 +37,11 @@ int main(int argc, char** argv) {
 
     // Instantiate the model
     top = new Vtop_level_sim;
-
     tfp = new VerilatedVcdC;
+
+    spi = new SpiSim(top);
+    server = new SpiServer(spi, "tcp://*:5555");
+
     top->trace(tfp, 2);
     tfp->open("simulation.vcd");
 
@@ -69,6 +77,8 @@ int main(int argc, char** argv) {
         }
         gpio = new_gpio;
 
+        spi->posedge();
+
         top->clk = 0;
         step();
 
@@ -77,6 +87,8 @@ int main(int argc, char** argv) {
 
     // Clean shutdown
     tfp->close();
+    spi->close();
+    server->close();
 
     delete tfp;
     delete top;

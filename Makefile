@@ -12,7 +12,7 @@ ICEPACK   = icepack
 #
 
 TOP        = top_level
-SIM_TOP    = test_mem_hyper
+SIM_TOP    = soc_cpu_cache_tb
 DEVICE     = up5k
 PACKAGE    = sg48
 
@@ -37,9 +37,10 @@ SRCS = \
 	$(wildcard $(SRC_DIR)/memory_interface/*.sv)
 
 SIM_SRCS = \
-	$(wildcard $(SRC_DIR)/memory_interface/mem_hyper.sv)
+	$(wildcard $(SRC_DIR)/soc/cpu/soc_cpu_cache.sv) \
+	$(wildcard $(SRC_DIR)/sim/*.sv)
 
-TB = $(TB_DIR)/test_mem_hyper.sv
+TB = $(TB_DIR)/soc_cpu_cache_tb.sv
 
 #
 # Outputs

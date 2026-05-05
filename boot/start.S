@@ -1,7 +1,7 @@
 .section .text.start
 .global _start
 
-#define SPI_BASE  (0x80080000)
+#define SPI_BASE  (0x800C0000)
 #define SPI_CR0   (0b1000 << 2)
 #define SPI_CR1   (0b1001 << 2)
 #define SPI_CR2   (0b1010 << 2)
@@ -41,10 +41,14 @@
 #define SPI_SR_MDF             (1<<0)             // Mode Fault
 
 
-#define GPIO_BASE (0x80040000)
+#define GPIO_BASE (0x80080000)
 #define GPIO_OUT  (0)
 #define GPIO_IN   (4)
 #define GPIO_DIR  (8)
+
+#define MEM_BASE   (0x80040000)
+#define MEM_CACHE  (0)
+#define MEM_HYPER  (4)
 
 /* Config */
 #define CONFIG_SPI_CR0 (0)
@@ -64,14 +68,55 @@
 #define RESP_OK       0x01
 #define RESP_BAD_CODE 0xAA
 
+#define MEM_CONFIG \
+    (1<<15)       /* Deep sleep disabled */ | \
+    (0b000 << 12) /* Drive Strength = 34 ohm */ | \
+    (0b1111 << 8) /* Reserved (1) */ | \
+    (0b1110 << 4) /* Initial Latency = 3 clock cycles */ | \
+    (0b1    << 3) /* Fixed 2x latency */ | \
+    (0b1    << 2) /* Normal Burst Mode */ | \
+    (0b11   << 0) /* 32 byte burst */
+
 _start:
+    /*
+     * Configure HyperRAM
+    */
+
+    // Zero latency command mode
+    li x3, MEM_BASE
+    li x1, 7 | (1<<7) // 6 C/A + 2 bytes. AS=True
+    sw x1, MEM_HYPER(x3)
+
+    // Fill cache line with config
+    li x4, (1<<11);
+    li x1, MEM_CONFIG
+    
+    sw x1, 0(x4)
+    sw x1, 4(x4)
+    sw x1, 8(x4)
+    sw x1, 12(x4)
+    sw x1, 16(x4)
+    sw x1, 20(x4)
+    sw x1, 24(x4)
+    sw x1, 28(x4)
+
+    // Flush it, write command
+    li x1, (1 << 31) | (1 << 11)
+    sw x1, MEM_CACHE(x3)
+
+    // Use new cache settings
+    li x1, 4 + (3 * 2 * 2) // 6 CA Bytes + 3 2x latency
+    sw x1, MEM_HYPER(x3)
+
     /* LED ON */
     li x3, GPIO_BASE
     li x1, 0b0001
     sw x1, GPIO_OUT(x3)
     sw x1, GPIO_DIR(x3)
 
-    /* Load SPI Config */
+    /*
+     * Load SPI Config
+    */
     li x3, SPI_BASE
 
     li x2, CONFIG_SPI_CR0
