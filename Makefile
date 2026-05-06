@@ -12,7 +12,6 @@ ICEPACK   = icepack
 #
 
 TOP        = top_level
-SIM_TOP    = soc_cpu_cache_tb
 DEVICE     = up5k
 PACKAGE    = sg48
 
@@ -37,16 +36,13 @@ SRCS = \
 	$(wildcard $(SRC_DIR)/memory_interface/*.sv)
 
 SIM_SRCS = \
-	$(wildcard $(SRC_DIR)/soc/cpu/soc_cpu_cache.sv) \
+	$(wildcard $(SRC_DIR)/soc/cpu/*.sv) \
 	$(wildcard $(SRC_DIR)/sim/*.sv)
-
-TB = $(TB_DIR)/soc_cpu_cache_tb.sv
 
 #
 # Outputs
 #
 
-SIM_EXE   = $(OBJ_DIR)/V$(SIM_TOP)
 JSON_OUT  = $(BUILD_DIR)/$(TOP).json
 ASC_OUT   = $(BUILD_DIR)/$(TOP).asc
 BIN_OUT   = $(BUILD_DIR)/$(TOP).bin
@@ -57,12 +53,12 @@ all: $(BIN_OUT)
 # Simulation (Verilator)
 #
 
-# CFlag override likily not needed if verilator updates
-# Latest version, likily a bug
-sim: $(SIM_EXE)
-	$(SIM_EXE)
-
-$(SIM_EXE): $(SIM_SRCS) $(TB) | $(BUILD_DIR)
+sim: | $(BUILD_DIR)
+ifndef MODULE
+	$(error Usage: make sim MODULE=<testbench_name>  e.g. make sim MODULE=soc_cpu_cache)
+endif
+	$(eval SIM_TOP := $(MODULE)_tb)
+	$(eval SIM_EXE := $(OBJ_DIR)/V$(SIM_TOP))
 	$(VERILATOR) \
 		--cc \
 		--binary \
@@ -73,9 +69,11 @@ $(SIM_EXE): $(SIM_SRCS) $(TB) | $(BUILD_DIR)
 		-Wall \
 		--timing \
 		-CFLAGS "-fcoroutines" \
+		-j 4 \
 		-top-module $(SIM_TOP) \
 		-Mdir $(OBJ_DIR) \
-		$(TB) $(SIM_SRCS)
+		$(TB_DIR)/$(SIM_TOP).sv $(SIM_SRCS)
+	$(OBJ_DIR)/V$(SIM_TOP)
 
 #
 # Synthesis
@@ -128,7 +126,7 @@ $(BUILD_DIR):
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all sim clean gui
+.PHONY: all sim clean gui flash
 
 flash: $(BIN_OUT)
 	iceprog -S $(BIN_OUT)

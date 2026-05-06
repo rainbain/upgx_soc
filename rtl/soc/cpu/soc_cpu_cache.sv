@@ -18,6 +18,9 @@
 // +---------------- Tag Valid Bit
 //
 
+`timescale 1ns/1ps
+`default_nettype none
+
 module soc_cpu_cache(
     input wire clk,
     input wire rst_n,

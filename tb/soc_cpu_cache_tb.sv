@@ -1,5 +1,10 @@
 `timescale 1ns/1ps
 
+// This test soc_cpu_cache.sv
+// It starts with a simple smoke test to make sure it works as expected
+// Then the fuzz test randomizes memory timing and request
+// And verifys their outputs.
+
 module soc_cpu_cache_tb;
     // Set RNG Seed
     initial begin
@@ -303,7 +308,7 @@ module soc_cpu_cache_tb;
 
     task automatic sb_push(input scoreboard_entry_t entry);
         if(sb_count == SCOREBOARD_DEPTH) begin
-            $error("[SCOREBOARD] overflow, increase SCOREBOARD_DEPTH");
+            $error("overflow, increase SCOREBOARD_DEPTH");
             $finish;
         end
         scoreboard[sb_tail] = entry;
@@ -313,7 +318,7 @@ module soc_cpu_cache_tb;
 
     task automatic sb_pop(output scoreboard_entry_t entry);
         if(sb_count == 0) begin
-            $error("[SCOREBOARD] underflow, rsp_valid with no pending read");
+            $error("underflow, rsp_valid with no pending read");
             $finish;
         end
         entry    = scoreboard[sb_head];
@@ -388,7 +393,7 @@ module soc_cpu_cache_tb;
             end
         end
 
-        $display("[FUZZ] Producer done. %0d reads, %0d writes issued.",
+        $display("Producer done. %0d reads, %0d writes issued.",
                  fuzz_reads_issued, fuzz_writes_issued);
 
         fuzz_producer_done = 1;
@@ -417,12 +422,12 @@ module soc_cpu_cache_tb;
             end
         end
 
-        $display("[FUZZ] Consumer done. %0d passed, %0d failed.",
+        $display("Consumer done. %0d passed, %0d failed.",
                  fuzz_checks_passed, fuzz_checks_failed);
     endtask
 
     task automatic fuzz_test();
-        $display("[FUZZ] Starting, %0d transactions", FUZZ_TRANSACTIONS);
+        $display("Starting, %0d transactions", FUZZ_TRANSACTIONS);
 
         fork
             fuzz_producer();
@@ -430,9 +435,9 @@ module soc_cpu_cache_tb;
         join
 
         if(fuzz_checks_failed > 0)
-            $error("[FUZZ] FAILED, %0d mismatches", fuzz_checks_failed);
+            $error("[FAILED] FAILED, %0d mismatches", fuzz_checks_failed);
         else
-            $display("[FUZZ] PASSED, all %0d reads verified", fuzz_checks_passed);
+            $display("[FAILED] PASSED, all %0d reads verified", fuzz_checks_passed);
     endtask
 
     initial begin
