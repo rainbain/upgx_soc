@@ -81,18 +81,9 @@ module top_level (
         .D_OUT_0(hyperram_rwds_out)
     );
 
-    soc_top topy(
+    soc_top soc(
         .clk(clk),
         .rst_n(rst_n),
-
-        .spi_miso(spi_miso),
-        .spi_mosi(spi_mosi),
-        .spi_sck(spi_sck),
-        .spi_cs(spi_cs),
-
-        .gpio_in(soc_gpio_in),
-        .gpio_out(soc_gpio_out),
-        .gpio_oe(soc_gpio_oe),
 
         .hyperram_cs_n(hyperram_cs_n),
         .hyperram_ck(hyperram_ck),
@@ -103,6 +94,15 @@ module top_level (
         .hyperram_di(hyperram_di),
         .hyperram_d_oe(hyperram_d_oe),
         .hyperram_rst_n(hyperram_rst_n),
+
+        .gpio_in(soc_gpio_in),
+        .gpio_out(soc_gpio_out),
+        .gpio_oe(soc_gpio_oe),
+        
+        .spi_miso(spi_miso),
+        .spi_mosi(spi_mosi),
+        .spi_sck(spi_sck),
+        .spi_cs(spi_cs)
     );
 
 endmodule

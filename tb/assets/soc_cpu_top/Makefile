@@ -16,11 +16,19 @@ BIN     := $(BUILD)/$(TARGET).bin
 MEM     := $(BUILD)/$(TARGET).mem
 MAP     := $(BUILD)/$(TARGET).map
 
+# Source files
+SRCS := $(wildcard *.c) $(wildcard *.S)
+
+# Object files
+OBJS := $(patsubst %.c,$(BUILD)/%.o,$(filter %.c,$(SRCS))) \
+        $(patsubst %.S,$(BUILD)/%.o,$(filter %.S,$(SRCS)))
+
 CFLAGS := \
 	-target riscv32-unknown-elf \
 	-march=$(ARCH) \
 	-mabi=$(ABI) \
 	-nostdlib \
+	-ffreestanding \
 	-Wall -Wextra
 
 LDFLAGS := \
@@ -33,9 +41,19 @@ all: $(MEM)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(ELF): $(TARGET).S | $(BUILD)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+# Compile C files
+$(BUILD)/%.o: %.c | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
 
+# Assemble .S files
+$(BUILD)/%.o: %.S | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Link ELF
+$(ELF): $(OBJS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS)
+
+# Convert ELF -> raw binary
 $(BIN): $(ELF)
 	$(OBJCOPY) -O binary $< $@
 

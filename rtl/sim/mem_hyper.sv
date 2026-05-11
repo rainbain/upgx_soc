@@ -43,6 +43,15 @@ module mem_hyper(
         hyperram_rst_n = 0;
     end
 
+    // Accept unused
+    logic _unused_ok;
+    assign _unused_ok = &{hyperram_di};
+
+    // Log data latency changes
+    always @(data_latency) begin
+        $display("[mem_hyper] data_latency changed to %0d", data_latency);
+    end
+
     logic[15:0] memory[0:33554432]; // 64 MB
     
     logic[3:0] burst_counter;
@@ -61,6 +70,11 @@ module mem_hyper(
             as <= cmd_as;
             address <= cmd_address;
             burst_counter <= 0;
+
+            // Log control register transfers
+            if(cmd_wren && cmd_as) begin
+                $display("[mem_hyper] Control register write started: addr=0x%07X", cmd_address);
+            end
         end
 
         // Write Data
@@ -70,6 +84,11 @@ module mem_hyper(
             if(din_ready) begin
                 memory[burst_address] <= din;
                 burst_counter <= burst_counter + 1;
+
+                // Log control register data
+                if(as) begin
+                    $display("[mem_hyper] Control register word [%0d]: 0x%04X", burst_counter, din);
+                end
 
                 if(burst_counter == 15) begin
                     din_ready <= 0;
@@ -95,8 +114,8 @@ module mem_hyper(
         end
     end
 
-    initial begin
-        $readmemh("testboot/testboot.mem", memory); 
-    end
+    //initial begin
+    //    $readmemh("testboot/testboot.mem", memory); 
+    //end
 
 endmodule

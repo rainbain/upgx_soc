@@ -2,99 +2,106 @@
 `default_nettype none
 
 module soc_top(
-    input  wire                     clk,
-    input  wire                   rst_n,
+    input  wire        clk,
+    input  wire        rst_n,
 
-    output logic          hyperram_cs_n,
-    output logic            hyperram_ck,
-    output logic          hyperram_ck_n,
-    output logic      hyperram_rwds_out,
+    output logic       hyperram_cs_n,
+    output logic       hyperram_ck,
+    output logic       hyperram_ck_n,
+    output logic       hyperram_rwds_out,
     output logic       hyperram_rwds_oe,
-    output logic[7:0]       hyperram_do,
-    input  logic[7:0]       hyperram_di,
-    output logic          hyperram_d_oe,
-    output logic         hyperram_rst_n,
+    output logic[7:0]  hyperram_do,
+    input  logic[7:0]  hyperram_di,
+    output logic       hyperram_d_oe,
+    output logic       hyperram_rst_n,
 
-    output logic[3:0]          gpio_out,
-    input logic[3:0]            gpio_in,
-    output logic[3:0]           gpio_oe,
+    output logic[3:0]  gpio_oe,
+    input  logic[3:0]  gpio_in,
+    output logic[3:0]  gpio_out,
 
-    output logic               spi_miso,
-    input  logic               spi_mosi,
-    input  logic                spi_sck,
-    input  logic                 spi_cs,
-
-    `ifdef VERILATOR
-    output logic[7:0] spi_sim_tx,
-    input  logic[7:0] spi_sim_rx,
-    input  logic      spi_sim_transfer
-    `endif
+    output logic       spi_miso,
+    input  logic       spi_mosi,
+    input  logic       spi_sck,
+    input  logic       spi_cs
 );
-    //
     // Main CPU
     //
+    logic       mem_valid;
+    logic       mem_ready;
+    logic       mem_wren;
+    logic[25:0] mem_addr;
 
-    logic         perf_cmd_valid;
-    logic         perf_cmd_ready;
-    logic          perf_cmd_wren;
-    logic[28:0] perf_cmd_address;
-    logic[31:0]    perf_cmd_data;
-    
-    logic          perf_rsp_valid;
-    logic[31:0]     perf_rsp_data;
+    logic       mem_din_ready;
+    logic[15:0] mem_din;
 
-    logic       mnt_cmd_valid;
-    logic       mnt_cmd_ready;
-    logic[2:0]  mnt_cmd_index;
-    logic       mnt_cmd_flush;
+    logic       mem_dout_valid;
+    logic[15:0] mem_dout;
 
-    logic          mem_cmd_valid;
-    logic          mem_cmd_ready;
-    logic           mem_cmd_wren;
-    logic[25:0]     mem_cmd_addr;
 
-    logic[15:0]          mem_din;
-    logic          mem_din_ready;
+    logic       perf_valid;
+    logic       perf_ready;
+    logic[15:0] perf_address;
+    logic       perf_wren;
+    logic[15:0] perf_write_data;
 
-    logic[15:0]         mem_dout;
-    logic         mem_dout_valid;
+    logic       perf_rsp_valid;
+    logic[15:0] perf_rsp_data;
 
-    soc_cpu cpu(
+
+    logic       mmio_valid;
+    logic       mmio_ready;
+    logic[7:0]  mmio_address;
+    logic       mmio_wren;
+    logic[15:0] mmio_write_data;
+
+    logic       mmio_rsp_valid;
+    logic[15:0] mmio_rsp_data;
+
+    logic[6:0]  mem_data_latency;
+    logic       mem_as;
+    soc_cpu_top cpu(
         .clk(clk),
         .rst_n(rst_n),
 
-        .perf_cmd_valid(perf_cmd_valid),
-        .perf_cmd_ready(perf_cmd_ready),
-        .perf_cmd_wren(perf_cmd_wren),
-        .perf_cmd_address(perf_cmd_address),
-        .perf_cmd_data(perf_cmd_data),
+
+        .mem_valid(mem_valid),
+        .mem_ready(mem_ready),
+        .mem_wren(mem_wren),
+        .mem_addr(mem_addr),
+
+        .mem_din_ready(mem_din_ready),
+        .mem_din(mem_din),
+
+        .mem_dout_valid(mem_dout_valid),
+        .mem_dout(mem_dout),
+
+
+        .perf_valid(perf_valid),
+        .perf_ready(perf_ready),
+        .perf_address(perf_address),
+        .perf_wren(perf_wren),
+        .perf_write_data(perf_write_data),
 
         .perf_rsp_valid(perf_rsp_valid),
         .perf_rsp_data(perf_rsp_data),
 
-        .mem_cmd_valid(mem_cmd_valid),
-        .mem_cmd_ready(mem_cmd_ready),
-        .mem_cmd_wren(mem_cmd_wren),
-        .mem_cmd_addr(mem_cmd_addr),
 
-        .mem_din(mem_din),
-        .mem_din_ready(mem_din_ready),
+        .mmio_valid(mmio_valid),
+        .mmio_ready(mmio_ready),
+        .mmio_address(mmio_address),
+        .mmio_wren(mmio_wren),
+        .mmio_write_data(mmio_write_data),
 
-        .mem_dout(mem_dout),
-        .mem_dout_valid(mem_dout_valid),
+        .mmio_rsp_valid(mmio_rsp_valid),
+        .mmio_rsp_data(mmio_rsp_data),
 
-        .mnt_cmd_valid(mnt_cmd_valid),
-        .mnt_cmd_ready(mnt_cmd_ready),
-        .mnt_cmd_index(mnt_cmd_index),
-        .mnt_cmd_flush(mnt_cmd_flush)
+
+        .mem_data_latency(mem_data_latency),
+        .mem_as(mem_as)
     );
 
+    // HyperRAM Controller
     //
-    // External Memory Bus
-    //
-    logic[6:0]  mem_data_latency;
-    logic       mem_as;
-
     mem_hyper mem(
         .clk(clk),
         .rst_n(rst_n),
@@ -111,11 +118,11 @@ module soc_top(
         .hyperram_d_oe(hyperram_d_oe),
         .hyperram_rst_n(hyperram_rst_n),
 
-        .cmd_valid(mem_cmd_valid),
-        .cmd_ready(mem_cmd_ready),
-        .cmd_wren(mem_cmd_wren),
+        .cmd_valid(mem_valid),
+        .cmd_ready(mem_ready),
+        .cmd_wren(mem_wren),
         .cmd_as(mem_as),
-        .cmd_address(mem_cmd_addr),
+        .cmd_address(mem_addr),
         
         .din(mem_din),
         .din_ready(mem_din_ready),
@@ -124,41 +131,39 @@ module soc_top(
         .dout_valid(mem_dout_valid)
     );
 
+    // Perifierals
+    //
     soc_perf perf(
         .clk(clk),
         .rst_n(rst_n),
 
-        .cmd_valid(perf_cmd_valid),
-        .cmd_ready(perf_cmd_ready),
-        .cmd_wren(perf_cmd_wren),
-        .cmd_address(perf_cmd_address),
-        .cmd_data(perf_cmd_data),
+        .perf_valid(perf_valid),
+        .perf_ready(perf_ready),
+        .perf_address(perf_address),
+        .perf_wren(perf_wren),
+        .perf_write_data(perf_write_data),
 
-        .rsp_valid(perf_rsp_valid),
-        .rsp_data(perf_rsp_data),
+        .perf_rsp_valid(perf_rsp_valid),
+        .perf_rsp_data(perf_rsp_data),
 
-        .mnt_cmd_valid(mnt_cmd_valid),
-        .mnt_cmd_ready(mnt_cmd_ready),
-        .mnt_cmd_index(mnt_cmd_index),
-        .mnt_cmd_flush(mnt_cmd_flush),
 
-        .mem_data_latency(mem_data_latency),
-        .mem_as(mem_as),
+        .mmio_perf_valid(mmio_valid),
+        .mmio_perf_ready(mmio_ready),
+        .mmio_address(mmio_address),
+        .mmio_wren(mmio_wren),
+        .mmio_write_data(mmio_write_data),
 
-        .gpio_out(gpio_out),
-        .gpio_in(gpio_in),
+        .mmio_rsp_valid(mmio_rsp_valid),
+        .mmio_rsp_data(mmio_rsp_data),
+
         .gpio_oe(gpio_oe),
+        .gpio_in(gpio_in),
+        .gpio_out(gpio_out),
 
         .spi_miso(spi_miso),
         .spi_mosi(spi_mosi),
         .spi_sck(spi_sck),
-        .spi_cs(spi_cs),
-
-        `ifdef VERILATOR
-        .spi_sim_tx(spi_sim_tx),
-        .spi_sim_rx(spi_sim_rx),
-        .spi_sim_transfer(spi_sim_transfer)
-        `endif
+        .spi_cs(spi_cs)
     );
 
 

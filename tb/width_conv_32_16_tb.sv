@@ -224,10 +224,10 @@ module width_conv_32_16_tb;
 
             // Update reference model at issue time
             if(is_write) begin
-                if(wmask[3]) reference_ram[{addr[26:2], 1'b1}][15:8] = wdata[31:24];
-                if(wmask[2]) reference_ram[{addr[26:2], 1'b1}][7:0]  = wdata[23:16];
                 if(wmask[1]) reference_ram[{addr[26:2], 1'b0}][15:8]  = wdata[15:8];
                 if(wmask[0]) reference_ram[{addr[26:2], 1'b0}][7:0]  = wdata[7:0];
+                if(wmask[3]) reference_ram[{addr[26:2], 1'b1}][15:8] = wdata[31:24];
+                if(wmask[2]) reference_ram[{addr[26:2], 1'b1}][7:0]  = wdata[23:16];
                 fuzz_writes_issued++;
             end else begin
                 // Push expected result to scoreboard

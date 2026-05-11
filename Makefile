@@ -31,12 +31,15 @@ CONSTR     = constraints/up5k.pcf
 
 SRCS = \
 	$(wildcard $(SRC_DIR)/*.sv) \
-	$(wildcard $(SRC_DIR)/cpu/*.sv) \
+	$(wildcard $(SRC_DIR)/soc/cpu/*.sv) \
+	$(wildcard $(SRC_DIR)/soc/perf/*.sv) \
 	$(wildcard $(SRC_DIR)/soc/*.sv) \
 	$(wildcard $(SRC_DIR)/memory_interface/*.sv)
 
 SIM_SRCS = \
 	$(wildcard $(SRC_DIR)/soc/cpu/*.sv) \
+	$(wildcard $(SRC_DIR)/soc/perf/*.sv) \
+	$(wildcard $(SRC_DIR)/soc/*.sv) \
 	$(wildcard $(SRC_DIR)/sim/*.sv)
 
 #

@@ -6,6 +6,8 @@
 
 /* verilator lint_off WIDTHTRUNC */
 /* verilator lint_off UNOPTFLAT */
+/* verilator lint_off UNUSEDSIGNAL */
+/* verilator lint_off DECLFILENAME */
 
 module VexRiscv (
   output wire          iBus_cmd_valid,

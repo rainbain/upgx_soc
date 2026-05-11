@@ -45,18 +45,46 @@ module soc_cpu_cache(
     output logic[15:0] mem_din,
 
     input  logic       mem_dout_valid,
-    input  logic[15:0] mem_dout
+    input  logic[15:0] mem_dout,
+
+
+    input  logic       mnt_valid,
+    output logic       mnt_ready,
+    input  logic       mnt_flush,
+    input  logic[9:0]  mnt_index,
+
+
+    output logic       fence
 );
     // Accept unused
     logic _unused_ok;
     assign _unused_ok = &{1'b0, cmd_address[31:29], cmd_address[0]};
 
     //
+    // Tag Memory
+    // Made using BRAM blocks manually
+    logic       bram_write_enable;
+    logic[9:0]  bram_write_address;
+    logic[15:0] bram_write_data;
+
+    logic       bram_read_enable;
+    logic[9:0]  bram_read_address;
+    logic[15:0] bram_read_data;
+    soc_cpu_cache_bram bram(
+        .clk(clk),
+
+        .write_enable(bram_write_enable),
+        .write_address(bram_write_address),
+        .write_data(bram_write_data),
+
+        .read_enable(bram_read_enable),
+        .read_address(bram_read_address),
+        .read_data(bram_read_data)
+    );
+
+    //
     // Pipeline Step 1
     // Lookup Tag from memory
-    logic[15:0] tag_read_data;
-    logic[15:0] tag_write_data;
-    reg[15:0]   tag_memory[0:1023];
 
     // Address decoding
     logic[13:0]    cmd_addr_tag;
@@ -75,6 +103,8 @@ module soc_cpu_cache(
     logic       ds_wren;
     logic[15:0] ds_write_data;
     logic[1:0]  ds_write_mask;
+    logic       ds_mnt;
+    logic       ds_flush;
 
     // Tag writeback port (dualported)
     logic       ds_writeback_valid;
@@ -85,6 +115,7 @@ module soc_cpu_cache(
 
     always_comb begin
         cmd_ready = (!ds_valid || ds_ready) && !ds_writeback_valid;
+        mnt_ready = cmd_ready && !cmd_valid;
 
         // Address Decode
         cmd_addr_tag    = cmd_address[28:15];
@@ -92,14 +123,22 @@ module soc_cpu_cache(
         cmd_addr_offset = cmd_address[4:1];
 
         // Tag Decode
-        ds_tag_valid = tag_read_data[15];
-        ds_tag_dirty = tag_read_data[14];
-        ds_tag       = tag_read_data[13:0];
+        ds_tag_valid = bram_read_data[15];
+        ds_tag_dirty = bram_read_data[14];
+        ds_tag       = bram_read_data[13:0];
 
         // Tag Encode
-        tag_write_data[15] = ds_writeback_tag_valid;
-        tag_write_data[14] = ds_writeback_tag_dirty;
-        tag_write_data[13:0] = ds_writeback_tag;
+        bram_write_data[15] = ds_writeback_tag_valid;
+        bram_write_data[14] = ds_writeback_tag_dirty;
+        bram_write_data[13:0] = ds_writeback_tag;
+
+        // Sime tag memory is done manually
+        // Thats done here
+        bram_read_address = (cmd_valid && cmd_ready) ? cmd_addr_index : mnt_index;
+        bram_read_enable = (cmd_valid && cmd_ready) || (mnt_ready && mnt_valid);
+
+        bram_write_address = ds_writeback_index;
+        bram_write_enable = ds_writeback_valid;
     end
 
     always_ff @ (posedge clk) begin
@@ -110,20 +149,21 @@ module soc_cpu_cache(
         // Read port / Stage
         if(cmd_valid && cmd_ready) begin
             ds_valid <= 1;
-            tag_read_data <= tag_memory[cmd_addr_index];
             ds_addr_tag <= cmd_addr_tag;
             ds_index <= cmd_addr_index;
             ds_offset <= cmd_addr_offset;
             ds_wren <= cmd_wren;
             ds_write_data <= cmd_write_data;
             ds_write_mask <= cmd_write_mask;
+            ds_mnt <= 1'b0; // This is not a maintince call
+        end else if(mnt_ready && mnt_valid) begin
+            // If its a flush, send it to the next stage
+            ds_valid <= 1;
+            ds_index <= mnt_index;
+            ds_flush <= mnt_flush;
+            ds_mnt <= 1'b1;
         end else if(ds_valid && ds_ready) begin
             ds_valid <= 0;
-        end
-
-        // Write port
-        if(ds_writeback_valid) begin
-            tag_memory[ds_writeback_index] <= tag_write_data;
         end
 
         if(~rst_n) begin
@@ -187,6 +227,7 @@ module soc_cpu_cache(
     logic[1:0]  reg_write_mask;
     logic       reg_wren;
     logic[15:0] reg_write_data;
+    logic       reg_mnt;
 
     always_ff @( posedge clk ) begin
         state <= next_state;
@@ -202,6 +243,7 @@ module soc_cpu_cache(
             reg_write_mask <= ds_write_mask;
             reg_wren <= ds_wren;
             reg_write_data <= ds_write_data;
+            reg_mnt <= ds_mnt;
         end
 
         if(clear_dirty) begin
@@ -250,7 +292,27 @@ module soc_cpu_cache(
                 burst_counter_next = 0;
                 ds_ready = 1;
 
-                if(hit && ds_valid) begin
+                if(ds_mnt && ds_valid) begin
+                    // Maintince request
+                    if(!ds_flush) begin
+                        // If its just a invalidate,
+                        // Then we need to clear the tag
+                        ds_writeback_tag_valid = 0;
+                        ds_writeback_valid = 1;
+                    end else begin
+                        // only do this if its valid and dirty to begin with
+                        if(ds_tag_valid && ds_tag_dirty) begin
+                            // If its a flush, then
+                            // we need to remove the dirty flag
+                            ds_writeback_valid = 1;
+                            ds_writeback_tag = ds_tag;
+
+                            // Now enter the flush state
+                            next_state = TRANSITION;
+                            reg_enable = 1;
+                        end
+                    end
+                end else if(hit && ds_valid) begin
                     // Accept transfers into SRAM on hit
                     sram_valid = 1'b1;
                     sram_mask = ds_write_mask;
@@ -261,7 +323,7 @@ module soc_cpu_cache(
                     // If write, mark line as dirty
                     ds_writeback_valid = ds_wren;
                     ds_writeback_tag_dirty = ds_wren;
-                end else begin
+                end else if(ds_valid) begin
                     if(ds_valid) begin
                         // Save the transaction
                         reg_enable = 1;
@@ -275,7 +337,8 @@ module soc_cpu_cache(
             end
 
             TRANSITION: begin
-                if(reg_dirty || !reg_hit) begin
+                // The (!reg_hit && !reg_mnt) skips refill on flush maintince
+                if(reg_dirty || (!reg_hit && !reg_mnt)) begin
                     // Go into flush/refill condition
                     mem_valid = 1;
                     mem_wren = reg_dirty; // Flush
@@ -342,6 +405,13 @@ module soc_cpu_cache(
 
         rsp_data = sram_read_data;
         mem_din = sram_read_data;
+    end
+
+    // Fence logic
+    // Used to wait for outgoing cache transfers to finish up before
+    // Moving to a different bus
+    always_comb begin
+        fence = ds_valid || ((state != IDLE) && !reg_wren);
     end
 
 endmodule

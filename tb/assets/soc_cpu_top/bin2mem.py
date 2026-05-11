@@ -1,30 +1,27 @@
 #!/usr/bin/env python3
+
 import argparse
 
-def bin_to_mem(infile, outfile, bytes_per_line=4, pad=0x00):
-    with open(infile, "rb") as f:
-        data = f.read()
 
-    # Pad to multiple of bytes_per_line
-    if len(data) % bytes_per_line != 0:
-        pad_len = bytes_per_line - (len(data) % bytes_per_line)
-        data += bytes([pad]) * pad_len
+def bin_to_mem(input_path, output_path, bytes_per_line=4, pad_byte=0x00):
+    with open(input_path, "rb") as f:
+        data = bytearray(f.read())
 
-    hex_width = bytes_per_line * 2
+    # Pad to full word size
+    remainder = len(data) % bytes_per_line
+    if remainder != 0:
+        padding_needed = bytes_per_line - remainder
+        data.extend([pad_byte] * padding_needed)
 
-    with open(outfile, "w") as f:
-        for i in range(0, len(data), 4):
-            word_bytes = data[i:i+4]
+    with open(output_path, "w") as f:
+        for i in range(0, len(data), bytes_per_line):
+            chunk = data[i : i + bytes_per_line]
 
-            # interpret as little-endian 32-bit word
-            word = int.from_bytes(word_bytes, byteorder="little")
+            # Convert to little-endian word string
+            # Lowest-address byte becomes least-significant byte
+            line = "".join(f"{b:02x}" for b in reversed(chunk))
 
-            hi = (word >> 16) & 0xffff
-            lo = word & 0xffff
-
-            # write in order expected by 16-bit memory
-            f.write(f"{hi:04x}\n")
-            f.write(f"{lo:04x}\n")
+            f.write(line + "\n")
 
 
 def main():

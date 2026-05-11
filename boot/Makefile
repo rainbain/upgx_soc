@@ -27,7 +27,7 @@ $(TARGET).bin: $(TARGET).elf
 	$(OBJCOPY) -O binary $< $@
 
 $(TARGET).mem: $(TARGET).bin
-	$(PYTHON) $(BIN2MEM) $< $@
+	$(PYTHON) $(BIN2MEM) $< $@ --bytes 2
 
 disasm: $(TARGET).elf
 	$(OBJDUMP) -d $<

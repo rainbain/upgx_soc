@@ -37,6 +37,14 @@ module soc_cpu_cache_tb;
     logic[15:0] mem_dout;
     logic       mem_dout_valid;
 
+    logic       mnt_valid;
+    logic       mnt_ready;
+    logic       mnt_flush;
+    logic[9:0]  mnt_index;
+
+
+    logic fence;
+
     soc_cpu_cache tb(
         .clk(clk),
         .rst_n(rst_n),
@@ -60,7 +68,14 @@ module soc_cpu_cache_tb;
         .mem_din_ready(mem_din_ready),
         
         .mem_dout(mem_dout),
-        .mem_dout_valid(mem_dout_valid)
+        .mem_dout_valid(mem_dout_valid),
+
+        .mnt_valid(mnt_valid),
+        .mnt_ready(mnt_ready),
+        .mnt_flush(mnt_flush),
+        .mnt_index(mnt_index),
+
+        .fence(fence)
     );
 
     // Emulated RAM
@@ -206,6 +221,42 @@ module soc_cpu_cache_tb;
         // Deassert on following cycle
         @(posedge clk);
         cmd_valid = 1'b0;
+
+        // All  Good
+    endtask
+
+    task automatic cache_flush(
+        input logic[9:0] tag
+    );
+        @(posedge clk);
+        mnt_valid = 1'b1;
+        mnt_flush = 1'b1;
+        mnt_index = tag;
+
+        // Wait for handshake
+        while(!mnt_ready) @(posedge clk);
+
+        // Deassert on following cycle
+        @(posedge clk);
+        mnt_valid = 1'b0;
+
+        // All  Good
+    endtask
+
+    task automatic cache_invalidate(
+        input logic[9:0] tag
+    );
+        @(posedge clk);
+        mnt_valid = 1'b1;
+        mnt_flush = 1'b0;
+        mnt_index = tag;
+
+        // Wait for handshake
+        while(!mnt_ready) @(posedge clk);
+
+        // Deassert on following cycle
+        @(posedge clk);
+        mnt_valid = 1'b0;
 
         // All  Good
     endtask
@@ -451,6 +502,10 @@ module soc_cpu_cache_tb;
         cmd_address = '0;
         cmd_write_data    = '0;
 
+        mnt_valid = 0;
+        mnt_flush = 0;
+        mnt_index = 0;
+
 
 
 
@@ -490,6 +545,26 @@ module soc_cpu_cache_tb;
 
         assert_ram_cycles(4, 2);
 
+        // Read cache line 1 again, should be cached
+        smoke_test(0, 'hDE, 2'b11, 'h24);
+        assert_ram_cycles(4, 2);
+
+        // Now flush it, read it again, it should trigger a write
+        cache_flush(1);
+        repeat(32) @(posedge clk);
+        assert_ram_cycles(4, 3);
+        smoke_test(0, 'hDE, 2'b11, 'h24);
+        assert_ram_cycles(4, 3);
+
+        // Since we flushed it first, we can now invalidate it, trigger another read,
+        // Without curropting memory
+        cache_invalidate(1);
+        repeat(32) @(posedge clk);
+        assert_ram_cycles(4, 3); // Should be no action yet
+        smoke_test(0, 'hDE, 2'b11, 'h24); // Action
+        assert_ram_cycles(5, 3);
+
+
         // let rsp valid go 0
         @(posedge clk);
         while(rsp_valid) @(posedge clk);
@@ -506,6 +581,8 @@ module soc_cpu_cache_tb;
         forever #5 clk = ~clk;
     end
 
-
+    // Accept unused
+    logic _unused_ok;
+    assign _unused_ok = &{fence};
 
 endmodule
