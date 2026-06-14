@@ -113,8 +113,13 @@ module soc_cpu_cache(
     logic[13:0] ds_writeback_tag;
     logic[9:0]  ds_writeback_index;
 
+    logic       writeback_hazard;
+    logic[15:0] writeback_hazard_data;
+    logic       writeback_hazard_valid;
+    logic[15:0] wrtieback_hazard_switch;
+
     always_comb begin
-        cmd_ready = (!ds_valid || ds_ready) && !ds_writeback_valid;
+        cmd_ready = (!ds_valid || ds_ready);
         mnt_ready = cmd_ready && !cmd_valid;
 
         // Address Decode
@@ -123,9 +128,10 @@ module soc_cpu_cache(
         cmd_addr_offset = cmd_address[4:1];
 
         // Tag Decode
-        ds_tag_valid = bram_read_data[15];
-        ds_tag_dirty = bram_read_data[14];
-        ds_tag       = bram_read_data[13:0];
+        wrtieback_hazard_switch = writeback_hazard_valid ? writeback_hazard_data : bram_read_data;
+        ds_tag_valid = wrtieback_hazard_switch[15];
+        ds_tag_dirty = wrtieback_hazard_switch[14];
+        ds_tag       = wrtieback_hazard_switch[13:0];
 
         // Tag Encode
         bram_write_data[15] = ds_writeback_tag_valid;
@@ -139,6 +145,8 @@ module soc_cpu_cache(
 
         bram_write_address = ds_writeback_index;
         bram_write_enable = ds_writeback_valid;
+
+        writeback_hazard = bram_write_address == bram_read_address && bram_write_enable;
     end
 
     always_ff @ (posedge clk) begin
@@ -166,6 +174,14 @@ module soc_cpu_cache(
             ds_valid <= 0;
         end
 
+        if(bram_read_enable) begin
+            writeback_hazard_valid <= 1'b0;
+            if(writeback_hazard) begin
+                writeback_hazard_data <= bram_write_data;
+                writeback_hazard_valid <= 1'b1;
+            end
+        end
+
         if(~rst_n) begin
             ds_valid <= 0;
         end
@@ -190,7 +206,7 @@ module soc_cpu_cache(
         .DATAOUT(sram_read_data),
         .STANDBY(1'b0),
         .SLEEP(1'b0),
-        .POWEROFF(1'b0)
+        .POWEROFF(1'b1)
     );
 
     //
@@ -312,26 +328,28 @@ module soc_cpu_cache(
                             reg_enable = 1;
                         end
                     end
-                end else if(hit && ds_valid) begin
-                    // Accept transfers into SRAM on hit
-                    sram_valid = 1'b1;
-                    sram_mask = ds_write_mask;
-                    sram_wren = ds_wren;
-                    sram_write_data = ds_write_data;
-                    set_response = !ds_wren;
+                end else begin
+                    if(hit && ds_valid) begin
+                        // Accept transfers into SRAM on hit
+                        sram_valid = 1'b1;
+                        sram_mask = ds_write_mask;
+                        sram_wren = ds_wren;
+                        sram_write_data = ds_write_data;
+                        set_response = !ds_wren;
 
-                    // If write, mark line as dirty
-                    ds_writeback_valid = ds_wren;
-                    ds_writeback_tag_dirty = ds_wren;
-                end else if(ds_valid) begin
-                    if(ds_valid) begin
-                        // Save the transaction
-                        reg_enable = 1;
-                        next_state = TRANSITION;
-
-                        // Line is about to become fresh, mark that so future request assume that
-                        ds_writeback_valid = 1;
+                        // If write, mark line as dirty
+                        ds_writeback_valid = ds_wren;
                         ds_writeback_tag_dirty = ds_wren;
+                    end else if(ds_valid) begin
+                        if(ds_valid) begin
+                            // Save the transaction
+                            reg_enable = 1;
+                            next_state = TRANSITION;
+
+                            // Line is about to become fresh, mark that so future request assume that
+                            ds_writeback_valid = 1;
+                            ds_writeback_tag_dirty = ds_wren;
+                        end
                     end
                 end
             end
@@ -361,7 +379,7 @@ module soc_cpu_cache(
                     end
                 end else begin
                     // Respond and idle
-                    sram_valid = 1;
+                    sram_valid = !reg_mnt;
                     sram_mask = reg_write_mask;
                     sram_wren = reg_wren;
                     sram_write_data = reg_write_data;

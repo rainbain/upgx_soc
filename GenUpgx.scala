@@ -7,12 +7,12 @@ import spinal.core._
 /**
  * Created by spinalvm on 15.06.17.
  */
-object GenSmallest extends App{
+object GenUpgx extends App{
   def cpu() = new VexRiscv(
     config = VexRiscvConfig(
       plugins = List(
         new IBusSimplePlugin(
-          resetVector = 0x10000000l,
+          resetVector = 0x80000000l,
           cmdForkOnSecondStage = false,
           cmdForkPersistence = false,
           prediction = NONE,

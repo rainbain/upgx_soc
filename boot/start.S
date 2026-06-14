@@ -106,99 +106,192 @@
     (0b1    << 2) /* Normal Burst Mode */ | \
     (0b11   << 0) /* 32 byte burst */
 
+/* SPI Config */
+#define CONFIG_SPI_CR0 (0)
+#define CONFIG_SPI_CR1 (SPI_CR1_SPE)
+#define CONFIG_SPI_CR2 (0)
+#define CONFIG_SPI_BR  (0)
+#define CONFIG_SPI_CSR (0)
+
+#define CONFIG_GPIO_USR (1<<0)
+#define CONFIG_GPIO_LED (1<<1)
+
+#define CMD_READ  1
+#define CMD_WRITE 2
+#define CMD_JMP   3
+#define CMD_FLUSH 4
+
+#define RESP_OK       0x01
+#define RESP_BAD_CODE 0xAA
+
 _start:
     //
     // HyperRAM Configuration
 
     // Zero latency command mode
-    li x3, MMIO_BASE
-    li x1, MMIO_MEM_LATENCY(7) | MMIO_MEM_AS // 6 C/A + 2 bytes. AS=True
-    sh x1, MMIO_MEM_HYPER(x3)
+    li t1, MMIO_BASE
+    li ra, MMIO_MEM_LATENCY(7) | MMIO_MEM_AS // 6 C/A + 2 bytes. AS=True
+    sh ra, MMIO_MEM_HYPER(t1)
 
     // Fill cache line with config
-    li x4, (1<<11);
-    li x1, MEM_CONFIG
-    sw x1, 0(x4)
-    sw x1, 4(x4)
-    sw x1, 8(x4)
-    sw x1, 12(x4)
-    sw x1, 16(x4)
-    sw x1, 20(x4)
-    sw x1, 24(x4)
-    sw x1, 28(x4)
+    li t2, (1<<11)
+    li ra, MEM_CONFIG
+    sw ra, 0(t2)
+    sw ra, 4(t2)
+    sw ra, 8(t2)
+    sw ra, 12(t2)
+    sw ra, 16(t2)
+    sw ra, 20(t2)
+    sw ra, 24(t2)
+    sw ra, 28(t2)
 
     // Flush it, write command
-    li x1, (1 << 11)
-    sh x1, MMIO_DCACHE_FLUSH(x3)
+    li ra, (1 << 11)
+    sh ra, MMIO_DCACHE_FLUSH(t1)
 
     // Give it time to settle
-    li x1, 5
+    li ra, 32
 settle_loop:
-    addi x1, x1, -1
-    bne x1, x0, settle_loop
+    addi ra, ra, -1
+    bne ra, zero, settle_loop
 
     // Use new cache settings
-    li x1, MMIO_MEM_LATENCY(4 + (3 * 2 * 2)) // 6 CA Bytes + 3 2x latency
-    sh x1, MMIO_MEM_HYPER(x3)
+    li ra, MMIO_MEM_LATENCY(4 + (3 * 2 * 2)) // 6 CA Bytes + 3 2x latency
+    sh ra, MMIO_MEM_HYPER(t1)
 
 
     /* LED ON */
-    li x3, GPIO_BASE
-    li x1, 0b0001
-    sw x1, GPIO_OUT(x3)
-    sw x1, GPIO_DIR(x3)
+    li t1, GPIO_BASE
+    li ra, 0b0010
+    sw ra, GPIO_OUT(t1)
+    sw ra, GPIO_DIR(t1)
 
-    /* SPI Hello World */
-    li x3, SPI_BASE
+    /*
+     * Load SPI Config
+    */
+    li t1, SPI_BASE
 
-    // Get Command
-    li x2, 0x01
+    li t0, CONFIG_SPI_CR0
+    sb t0, SPI_CR0(t1)
+
+    li t0, CONFIG_SPI_CR1
+    sb t0, SPI_CR1(t1)
+
+    li t0, CONFIG_SPI_CR2
+    sb t0, SPI_CR2(t1)
+
+    li t0, CONFIG_SPI_BR
+    sb t0, SPI_BR(t1)
+
+    li t0, CONFIG_SPI_CSR
+    sb t0, SPI_CSR(t1)
+
+
+main_loop:
+    # Command into t3
     call spi_read
+    mv  t3, a0
 
-    // Send length = 13 (len of "Hello, World!")
-    li x2, 13
+    # Sync command
+    beq a0, zero, main_loop
+
+    # Size 16 bit into t4, big endian
+    call spi_read
+    slli t4, a0, 8
+    call spi_read
+    or t4, t4, a0
+
+    # Address 32 bit into t5, big engian
+    call spi_read
+    slli t5, a0, 24
+    call spi_read
+    slli a0, a0, 16
+    or t5, t5, a0
+    call spi_read
+    slli a0, a0, 8
+    or t5, t5, a0
+    call spi_read
+    or t5, t5, a0
+
+    li a0, CMD_WRITE
+    beq t3, a0, command_write
+
+    li a0, CMD_READ
+    beq t3, a0, command_read
+
+    li a0, CMD_JMP
+    beq t3, a0, command_jump
+
+    li a0, CMD_FLUSH
+    beq t3, a0, command_cache_flush
+    
+    li a0, RESP_BAD_CODE
+    j send_response
+
+command_write:
+    add t6, t4, t5 # End address
+command_write_loop:
+    call spi_read
+    sb a0, 0(t5)
+    addi t5, t5, 1
+    bne t5, t6, command_write_loop
+    
+    # Response
+    j send_response_ok
+
+command_cache_flush:
+    li s1, MMIO_BASE
+    li s2, 0
+    li s3, 0x8000 # 32 KB cache
+cache_flush_loop:
+    sh s2, MMIO_DCACHE_FLUSH(s1)
+    sh s2, MMIO_ICACHE_INV(s1)
+    addi s2, s2, 32
+    bne s2, s3, cache_flush_loop
+    j send_response_ok
+
+command_jump:
+    jr t5
+
+command_read:
+    add t6, t4, t5 # End address
+command_read_loop:
+    lbu a0, 0(t5)
     call spi_send
+    addi t5, t5, 1
+    bne t5, t6, command_read_loop
 
-    // Send "Hello, World!" one byte at a time
-    li x2, 'H' ; call spi_send
-    li x2, 'e' ; call spi_send
-    li x2, 'l' ; call spi_send
-    li x2, 'l' ; call spi_send
-    li x2, 'o' ; call spi_send
-    li x2, ',' ; call spi_send
-    li x2, ' ' ; call spi_send
-    li x2, 'W' ; call spi_send
-    li x2, 'o' ; call spi_send
-    li x2, 'r' ; call spi_send
-    li x2, 'l' ; call spi_send
-    li x2, 'd' ; call spi_send
-    li x2, '!' ; call spi_send
+send_response_ok:
+    li a0, RESP_OK
+send_response:
+    call spi_send
+    j main_loop
 
-loop:
-    j loop
-
- # Control flow from the Advanced iCE40 I2C and SPI Hardened IP User Guide.
+// Control flow from the Advanced iCE40 I2C and SPI Hardened IP User Guide.
+// spi_read()  -> uint8_t a0  : no arguments, returns received byte in a0. Clobbers t0, t1.
+// spi_send(uint8_t a0)       : byte to send in a0, returns received byte in a0. Clobbers t0, t1.
 spi_read:
-    mv x2, x0
+    mv a0, zero
 spi_send:
+    li t1, SPI_BASE
     # Wait for TRDY
-    lb x4, SPI_SR(x3)
-    andi x4, x4, SPI_SR_TRDY
-    beq x4, x0, spi_send
+    lbu t0, SPI_SR(t1)
+    andi t0, t0, SPI_SR_TRDY
+    beq t0, zero, spi_send
     # Write TX
-    sb x2, SPI_TXDR(x3)
+    sb a0, SPI_TXDR(t1)
     # Wait for RRDY
 spi_transfer_wait_rx:
-    lb x4, SPI_SR(x3)
-    andi x4, x4, SPI_SR_RRDY
-    beq x4, x0, spi_transfer_wait_rx
+    lbu t0, SPI_SR(t1)
+    andi t0, t0, SPI_SR_RRDY
+    beq t0, zero, spi_transfer_wait_rx
 
     # Read RXDR
-    lb x2, SPI_RXDR(x3)
+    lbu a0, SPI_RXDR(t1)
 
     # Wait for not TIP
 spi_transfer_wait_tip:
-    lb x4, SPI_SR(x3)
-    andi x4, x4, SPI_SR_TIP
-    bne x4, x0, spi_transfer_wait_tip
+    lbu t0, SPI_SR(t1)
+    andi t0, t0, SPI_SR_TIP
+    bne t0, zero, spi_transfer_wait_tip
     ret

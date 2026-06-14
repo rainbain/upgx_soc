@@ -2,7 +2,7 @@ ENTRY(_start)
 
 MEMORY
 {
-    RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 128M
+    RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 16M
 }
 
 SECTIONS

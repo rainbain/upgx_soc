@@ -61,14 +61,14 @@ module mem_hyper(
         cad_data[0][7] = !wren;
         cad_data[0][6] = as;    // Address Space = 0: Memory Space, 1: Register Space
         cad_data[0][5] = 1;         // Burst Type = Linear Burst
-        cad_data[0][4:0] = address[31:27];
+        cad_data[0][4:0] = full_address[31:27];
 
-        cad_data[1] = address[26:19];
-        cad_data[2] = address[18:11];
-        cad_data[3] = address[10:3];
+        cad_data[1] = full_address[26:19];
+        cad_data[2] = full_address[18:11];
+        cad_data[3] = full_address[10:3];
         cad_data[4] = 0;           // Reserved
         cad_data[5][7:3] = 0;      // Reserved
-        cad_data[5][2:0] =  address[2:0];
+        cad_data[5][2:0] =  full_address[2:0];
     end
 
     // I/O control of the HyperRAM
@@ -144,7 +144,7 @@ module mem_hyper(
                 burst_counter <= burst_counter + 1;
                 
                 // End Transfer at end of burst, or if in register space
-                if(burst_counter == 15 || as) begin
+                if(burst_counter == 15) begin
                     transfer_active <= 0;
                     transfer_counter <= 0;
                     data_byte_select <= 0;
@@ -176,5 +176,9 @@ module mem_hyper(
             hyperram_ck <= 0;
         end
     end
+
+    // Accept unused
+    logic _unused_ok;
+    assign _unused_ok = &{hyperram_di};
 
 endmodule

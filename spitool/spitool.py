@@ -27,12 +27,13 @@ def main():
 
     spi = create_spi(args)
 
+    #prog.write(spi, 0x80000208, bytearray([0x88]))
+
     if args[0] == "load":
         filename = args[1]
         address = int(args[2], 0) if len(args) > 2 and not args[2].startswith("--") else 0
         prog.load_file(spi, filename, address)
         prog.jump(spi, address)
-
     elif args[0] == "jump":
         address = int(args[1], 0) if len(args) > 1 and not args[1].startswith("--") else 0
         print(f"Jumping to 0x{address:08X}")
@@ -42,7 +43,7 @@ def main():
         address = int(args[1], 0)
         size = int(args[2], 0)
         data = prog.read(spi, address, size)
-        print(data.hex())
+        print(data)
     
     elif args[0] == "monitor":
         monitor.monitor(spi)

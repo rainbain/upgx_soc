@@ -30,11 +30,11 @@ module top_level (
     wire rst_n = counter_full;
 
     //
-    // 12 MHz Clock
+    // 24 MHz Clock
     //
     wire clk;
     SB_HFOSC #(
-        .CLKHF_DIV("0b10")  // 24 MHz
+        .CLKHF_DIV("0b01")  // 24 MHz
     ) hfosc_inst (
         .CLKHFPU(1'b1),  // power up
         .CLKHFEN(1'b1),  // enable
@@ -44,7 +44,6 @@ module top_level (
     //
     // SoC
     //
-
     wire[3:0] soc_gpio_in = {2'b0, gpio_led, 1'b0};
     wire[3:0] soc_gpio_out;
     wire[3:0] soc_gpio_oe;

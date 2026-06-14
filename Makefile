@@ -6,6 +6,7 @@ VERILATOR = verilator
 YOSYS     = yosys
 NEXTPNR   = nextpnr-ice40
 ICEPACK   = icepack
+PYTHON    = python3
 
 #
 # Project
@@ -34,12 +35,14 @@ SRCS = \
 	$(wildcard $(SRC_DIR)/soc/cpu/*.sv) \
 	$(wildcard $(SRC_DIR)/soc/perf/*.sv) \
 	$(wildcard $(SRC_DIR)/soc/*.sv) \
+	$(wildcard $(SRC_DIR)/soc/upgx/frontend/*.sv) \
 	$(wildcard $(SRC_DIR)/memory_interface/*.sv)
 
 SIM_SRCS = \
 	$(wildcard $(SRC_DIR)/soc/cpu/*.sv) \
 	$(wildcard $(SRC_DIR)/soc/perf/*.sv) \
 	$(wildcard $(SRC_DIR)/soc/*.sv) \
+	$(wildcard $(SRC_DIR)/soc/upgx/frontend/*.sv) \
 	$(wildcard $(SRC_DIR)/sim/*.sv)
 
 #
@@ -53,10 +56,17 @@ BIN_OUT   = $(BUILD_DIR)/$(TOP).bin
 all: $(BIN_OUT)
 
 #
+# Microcode
+#
+
+microcode:
+	$(PYTHON) microcode/compile.py
+
+#
 # Simulation (Verilator)
 #
 
-sim: | $(BUILD_DIR)
+sim: microcode | $(BUILD_DIR)
 ifndef MODULE
 	$(error Usage: make sim MODULE=<testbench_name>  e.g. make sim MODULE=soc_cpu_cache)
 endif
@@ -81,14 +91,20 @@ endif
 #
 # Synthesis
 #
-$(JSON_OUT): $(SRCS) | $(BUILD_DIR)
+$(JSON_OUT): microcode $(SRCS) | $(BUILD_DIR)
 	$(YOSYS) -p "synth_ice40 -top $(TOP) -json $@" $(SRCS)
 
-report:
+report: microcode | $(BUILD_DIR)
+ifndef MODULE
+	$(eval REPORT_TOP := $(TOP))
+else
+	$(eval REPORT_TOP := $(MODULE))
+endif
 	$(YOSYS) -p " \
 		read_verilog -sv $(SRCS); \
-		synth_ice40 -top $(TOP) -noflatten; \
-		stat; \
+		hierarchy -top $(REPORT_TOP); \
+		synth_ice40 -top $(REPORT_TOP) -noflatten; \
+		stat -top $(REPORT_TOP); \
 	"
 
 #
@@ -129,7 +145,7 @@ $(BUILD_DIR):
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all sim clean gui flash
+.PHONY: all sim clean gui flash microcode
 
 flash: $(BIN_OUT)
 	iceprog -S $(BIN_OUT)

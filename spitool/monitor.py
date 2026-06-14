@@ -6,14 +6,15 @@ def monitor(spi):
     try:
         while True:
             # Get a packet
-            packet_size = spi_util.ice40_rxtx(spi, bytearray([0x01, 0x00]), 1)[0]
+            packet_size = spi_util.ice40_rx(spi, 1)
+
+            time.sleep(0.01)
 
             # 0xFF == NACK
             if packet_size == 0xFF:
-                #time.sleep(0.01)
                 continue
-            
-            packet = spi.rx(packet_size)
+
+            packet = spi_util.ice40_rx(spi, packet_size[0])
             
             # Read back packet
             line = packet.decode('ascii', errors='ignore')

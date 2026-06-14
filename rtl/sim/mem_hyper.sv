@@ -114,8 +114,8 @@ module mem_hyper(
         end
     end
 
-    //initial begin
-    //    $readmemh("testboot/testboot.mem", memory); 
-    //end
+    initial begin
+        $readmemh("testboot/build/testboot.mem", memory); 
+    end
 
 endmodule

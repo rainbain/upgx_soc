@@ -23,8 +23,8 @@ def bin_to_mem(infile, outfile, bytes_per_line=4, pad=0x00):
             lo = word & 0xffff
 
             # write in order expected by 16-bit memory
-            f.write(f"{hi:04x}\n")
             f.write(f"{lo:04x}\n")
+            f.write(f"{hi:04x}\n")
 
 
 def main():

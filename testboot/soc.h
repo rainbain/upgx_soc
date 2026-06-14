@@ -6,8 +6,8 @@
  * Base Addresses
  * ============================================================ */
 
-#define SPI_BASE        (0x80080000UL)
-#define GPIO_BASE       (0x80040000UL)
+#define SPI_BASE        (0x80000600UL)
+#define GPIO_BASE       (0x80000400UL)
 
 /* ============================================================
  * SPI Peripheral
@@ -15,17 +15,17 @@
 
 typedef struct
 {
-    volatile uint32_t RESERVED0[6]; /* 0x00–0x17 */
-    volatile uint32_t IRQ;          /* 0x18 */
-    volatile uint32_t IRQEN;        /* 0x1C */
-    volatile uint32_t CR0;          /* 0x20 */
-    volatile uint32_t CR1;          /* 0x24 */
-    volatile uint32_t CR2;          /* 0x28 */
-    volatile uint32_t BR;           /* 0x2C */
-    volatile uint32_t SR;           /* 0x30 */
-    volatile uint32_t TXDR;         /* 0x34 */
-    volatile uint32_t RXDR;         /* 0x38 */
-    volatile uint32_t CSR;          /* 0x3C */
+    volatile uint16_t RESERVED0[6]; /* 0x00–0x17 */
+    volatile uint16_t IRQ;          /* 0x18 */
+    volatile uint16_t IRQEN;        /* 0x1C */
+    volatile uint16_t CR0;          /* 0x20 */
+    volatile uint16_t CR1;          /* 0x24 */
+    volatile uint16_t CR2;          /* 0x28 */
+    volatile uint16_t BR;           /* 0x2C */
+    volatile uint16_t SR;           /* 0x30 */
+    volatile uint16_t TXDR;         /* 0x34 */
+    volatile uint16_t RXDR;         /* 0x38 */
+    volatile uint16_t CSR;          /* 0x3C */
 } SPI_TypeDef;
 
 
@@ -94,9 +94,9 @@ typedef struct
 
 typedef struct
 {
-    volatile uint32_t OUT;      /* 0x00 */
-    volatile uint32_t IN;       /* 0x04 */
-    volatile uint32_t DIR;      /* 0x08 */
+    volatile uint16_t DIR;      /* 0x00 */
+    volatile uint16_t IN;       /* 0x04 */
+    volatile uint16_t OUT;      /* 0x08 */
 } GPIO_TypeDef;
 
 

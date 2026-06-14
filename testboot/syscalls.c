@@ -1,10 +1,10 @@
 
 #include <stdio.h>
 
-#include "spi_dbg.h"
+#include "spi.h"
 
-static char buffer[256];
-static size_t buffer_pos;
+static char buffer[128];
+static size_t buffer_pos = 0;
 
 static int libc_put(char c, FILE* file) {
     (void)file;
@@ -15,7 +15,7 @@ static int libc_put(char c, FILE* file) {
 
     if(c == '\n' || buffer_pos >= (sizeof(buffer) - 1)) {
         buffer[buffer_pos] = 0;
-        spi_dbg_write(buffer);
+        spi_send_debug(buffer, buffer_pos);
 
         buffer_pos = 0;
     }

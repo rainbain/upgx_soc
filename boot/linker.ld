@@ -2,8 +2,8 @@ ENTRY(_start)
 
 MEMORY
 {
-ROM (rx)  : ORIGIN = 0x80000000, LENGTH = 1K
-RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 1K
+ROM (rx)  : ORIGIN = 0x80000000, LENGTH = 1024
+RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 1024
 }
 
 SECTIONS
@@ -14,7 +14,6 @@ KEEP(*(.text.start))
 *(.text*)
 *(.rodata*)
 } > ROM
-
 .data :
 {
     *(.data*)
