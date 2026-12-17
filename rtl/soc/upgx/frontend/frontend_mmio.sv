@@ -24,7 +24,9 @@ module frontend_mmio(
     output logic[7:0]  debug_mem_addr,
     output logic       debug_mem_wren,
     output logic[31:0] debug_mem_write_data,
-    input  logic[31:0] debug_mem_read_data
+    input  logic[31:0] debug_mem_read_data,
+
+    input  logic       ls_halted
 );
     localparam CONTROL_BASE           = 8'h00;
     localparam DEBUG_MEM_REQUEST_BASE = 8'h01;
@@ -45,7 +47,7 @@ module frontend_mmio(
                     if(perf_wren) begin
                         local_rst_n <= perf_write_data[0];
                     end else begin
-                        perf_rsp_data <= {15'b0, local_rst_n};
+                        perf_rsp_data <= {14'b0, ls_halted, local_rst_n};
                     end
                 end
                 DEBUG_MEM_REQUEST_BASE: begin

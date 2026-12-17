@@ -10,11 +10,13 @@ class DSP:
     MULPREB       = 0b100      # R  =  A * B + (B << 16)
     RECIPIDXS1616 = 0b101      # I  = 1 / R
     RECIPIDXS32   = 0b110      # I  = 1 / R
+    MINMAX        = 0b111
  
 class RFmt:
     LOWER32       = 0b00
     UPPER32       = 0b01
     RECIPROCAL    = 0b10
+    SPECIAL       = 0b11
  
 # Matrix Inputs to DSP
 class Mat:
@@ -44,6 +46,7 @@ class LS:
 # Functions
 class LSFunc:
     NOP  = 0b000
+    HALT = 0b001
  
 # Vector or matrix register field (RR, 2-bit) — used by FMT0
 class Reg:
@@ -136,6 +139,14 @@ def dsp_recips1616(mat: int) -> int:
 def dsp_recips32(mat: int) -> int:
     """Generate reciprocal in 32 bit int format, I = 1 / mat"""
     return _dsp_byte(DSP.RECIPIDXS32, 0, 0, mat)
+
+def dsp_minmaxc(mat: int) -> int:
+    """Accumulate the min and max of a value into special with clear"""
+    return _dsp_byte(DSP.MINMAX, 1, 0, mat)
+
+def dsp_minmax(mat: int) -> int:
+    """Accumulate the min and max of a value into special"""
+    return _dsp_byte(DSP.MINMAX, 0, 0, mat)
  
 # --------------------------------------------------------------------------
 # LS  INSTRUCTION LISTINGS:
@@ -178,6 +189,9 @@ def ls_st_address(addr: int) -> int:
  
 def ls_nop() -> int:
     return _ls_fmt3(LS.CTRL, LSFunc.NOP, 0)
+
+def ls_halt() -> int:
+    return _ls_fmt3(LS.CTRL, LSFunc.HALT, 0)
  
 def ls_ldm(addr: int, reg: int) -> int:
     """Load matrix: G[reg] = MEM[MTX_BASE | addr]."""
@@ -273,6 +287,7 @@ def fixed_s1616(x: float) -> int:
 # ST 0x0
 #
 # 9 gap instructions for 16 bit reciprocals.
+# 17 gap instructions for 32 bit reciprocals
 
 # Memory Layout
 VERTEX_0_IN_POS_XY     = 0x00
@@ -316,9 +331,10 @@ TMP_VERTEX1_POS_W      = 0x2D
 TMP_VERTEX2_POS_W      = 0x2E
 TMP_CONSTANT_ONE       = 0x2F
 
-TMP_VIEWPORT_R0C0_R0C1 = 0x30
-TMP_VIEWPORT_R1C0_R1C1 = 0x31
-TMP_VIEWPORT_R2C0_R2C1 = 0x32
+TMP_VIEWPORT_R0C0_R0C1  = 0x30
+TMP_VIEWPORT_R1C0_R1C1  = 0x31
+TMP_VIEWPORT_R2C0_R2C1  = 0x32
+TMP_CONSTANT_ONE_NEGONE = 0x33
 
 TMP2_VERTEX2_POS_X     = 0x40
 TMP2_VERTEX2_POS_Y     = 0x41
@@ -331,6 +347,31 @@ TMP2_VERTEX1_POS_Z     = 0x46
 TMP2_VERTEX0_POS_X     = 0x48
 TMP2_VERTEX0_POS_Y     = 0x49
 TMP2_VERTEX0_POS_Z     = 0x4A
+TMP2_CONSTANT_ONE      = 0x4B
+
+RASTERIZER_DW0_DX      = 0x50
+RASTERIZER_DW0_DY      = 0x51
+RASTERIZER_DW1_DX      = 0x52
+RASTERIZER_DW1_DY      = 0x53
+RASTERIZER_DW2_DX      = 0x54
+RASTERIZER_DW2_DY      = 0x55
+RASTERIZER_MINMAX_X    = 0x56
+RASTERIZER_MINMAX_Y    = 0x57
+RASTERIZER_MINX_AX     = 0x58
+RASTERIZER_MINX_BX     = 0x59
+RASTERIZER_MINX_CX     = 0x5A
+RASTERIZER_MINY_AY     = 0x5B
+RASTERIZER_MINY_BY     = 0x5C
+RASTERIZER_MINY_CY     = 0x5D
+RASTERIZER_RECIP_AREA  = 0x5E
+
+RASTERIZER_W0_I        = 0x60
+RASTERIZER_W1_I        = 0x61
+RASTERIZER_W2_I        = 0x62
+
+
+TMP2_CONSTANT_ONE_NEGONE_1 = 0x6A
+TMP2_CONSTANT_ONE_NEGONE_2 = 0x6B
 
 def build_microcode():
     o = bytearray()
@@ -423,6 +464,7 @@ def build_microcode():
 
     #
     # Perspective Divide
+    # And viewporting
     o += pair(dsp_nop(), ls_ldm(TMP_VERTEX2_POS_X, Reg.G2))
     o += pair(dsp_nop(), ls_ldm(TMP_VERTEX2_POS_Y, Reg.G2))
     o += pair(dsp_mulu(Mat.G2, Vec.Z), ls_ldm(TMP_VERTEX2_POS_Z, Reg.G2))
@@ -460,15 +502,87 @@ def build_microcode():
     o += pair(dsp_mula(Mat.G0, Vec.X), ls_ldmr(Reg.G1, RFmt.UPPER32))
     o += pair(dsp_mul(Mat.G3, Vec.W), ls_sets(TMP2_VERTEX0_POS_X))
     o += pair(dsp_mula(Mat.G1, Vec.Z), ls_ldmr(Reg.G2, RFmt.UPPER32))
-    o += pair(dsp_mul(Mat.G3, Vec.Y), ls_nop())
+    o += pair(dsp_mul(Mat.G3, Vec.Y), ls_ldv(TMP_CONSTANT_ONE_NEGONE, Reg.ZWP1))
     o += pair(dsp_mula(Mat.G2, Vec.X), ls_st(TMP2_VERTEX0_POS_X, RFmt.LOWER32))
-    o += pair(dsp_nop(), ls_nop())
+    o += pair(dsp_nop(), ls_setm(TMP2_VERTEX2_POS_X))
     o += pair(dsp_nop(), ls_st(TMP2_VERTEX0_POS_Y, RFmt.LOWER32))
-    o += pair(dsp_nop(), ls_nop())
+    o += pair(dsp_nop(), ls_ldm(TMP2_VERTEX2_POS_Y, Mat.G1))
     o += pair(dsp_nop(), ls_st(TMP2_VERTEX0_POS_Z, RFmt.LOWER32))
-    #o += pair(dsp_nop(), ls_nop())
-    #o += pair(dsp_nop(), ls_nop())
-    #o += pair(dsp_nop(), ls_nop())
+
+    #
+    # Compute the 6 derivatives (just differences)
+    # Then compute the area from them
+    # Compute the recipricol area
+    # Compute the min/max bounding box
+    # Compute the min/max pixel difference
+    # Compute the initial edge functions at the start of the bounding box
+    o += pair(dsp_nop(), ls_ldm(TMP2_VERTEX1_POS_Y, Mat.G1))
+    o += pair(dsp_mul(Mat.G1, Vec.Z), ls_sets(RASTERIZER_DW0_DX))
+    o += pair(dsp_mula(Mat.G1, Vec.W), ls_ldm(TMP2_VERTEX0_POS_Y, Mat.G1))
+    o += pair(dsp_mul(Mat.G1, Vec.Z), ls_ldm(TMP2_VERTEX1_POS_X, Mat.G0))
+    o += pair(dsp_mula(Mat.G1, Vec.W), ls_ldm(TMP2_VERTEX2_POS_Y, Mat.G1))
+    o += pair(dsp_mul(Mat.G1, Vec.Z), ls_setv(RASTERIZER_DW0_DX))
+    o += pair(dsp_mula(Mat.G1, Vec.W), ls_st(RASTERIZER_DW0_DX, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_ldm(TMP2_VERTEX2_POS_X, Mat.G0))
+    o += pair(dsp_mul(Mat.G0, Vec.Z), ls_st(RASTERIZER_DW2_DX, RFmt.LOWER32))
+    o += pair(dsp_mula(Mat.G0, Vec.W), ls_ldm(TMP2_VERTEX0_POS_X, Mat.G0))
+    o += pair(dsp_mul(Mat.G0, Vec.Z), ls_st(RASTERIZER_DW1_DX, RFmt.LOWER32))
+    o += pair(dsp_mula(Mat.G0, Vec.W), ls_ldm(TMP2_VERTEX1_POS_X, Mat.G0))
+    o += pair(dsp_mul(Mat.G0, Vec.Z), ls_ldm(RASTERIZER_DW1_DX, Mat.G2))
+    o += pair(dsp_mula(Mat.G0, Vec.W), ls_st(RASTERIZER_DW0_DY, RFmt.LOWER32))
+    o += pair(dsp_mul(Mat.G2, Vec.W), ls_ldv(RASTERIZER_DW2_DX, Reg.XYP0))
+    o += pair(dsp_nop(), ls_st(RASTERIZER_DW1_DY, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_ldm(RASTERIZER_DW1_DY, Reg.G3))
+    o += pair(dsp_nop(), ls_st(RASTERIZER_DW2_DY, RFmt.LOWER32))
+    o += pair(dsp_mul(Mat.G3, Vec.Y), ls_ldv(RASTERIZER_DW2_DY, Reg.ZWP0))
+    o += pair(dsp_nop(), ls_ldmr(Mat.G0, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_ldm(TMP2_VERTEX0_POS_X, Mat.G0))
+    o += pair(dsp_mula(Mat.G0, Vec.W), ls_ldm(TMP2_VERTEX1_POS_X, Mat.G0))
+    o += pair(dsp_minmaxc(Mat.G0), ls_ldm(TMP2_VERTEX2_POS_X, Mat.G0))
+    o += pair(dsp_minmax(Mat.G0), ls_ldm(TMP2_VERTEX0_POS_Y, Mat.G1))
+    o += pair(dsp_minmax(Mat.G0), ls_ldm(TMP2_VERTEX1_POS_Y, Mat.G1))
+    o += pair(dsp_minmaxc(Mat.G1), ls_ldmr(Mat.G0, RFmt.UPPER32))
+    o += pair(dsp_minmax(Mat.G1), ls_st(RASTERIZER_MINMAX_X, RFmt.SPECIAL))
+    o += pair(dsp_recips32(Mat.G0), ls_ldm(TMP2_VERTEX2_POS_Y, Mat.G1))
+    o += pair(dsp_nop(), ls_ldv(TMP2_CONSTANT_ONE_NEGONE_2, Reg.ZWP1))
+    o += pair(dsp_minmax(Mat.G1), ls_ldm(TMP2_VERTEX0_POS_X, Mat.G0))
+    o += pair(dsp_nop(), ls_ldv(RASTERIZER_MINMAX_X, Reg.XYP1))
+    o += pair(dsp_nop(), ls_st(RASTERIZER_MINMAX_Y, RFmt.SPECIAL))
+    o += pair(dsp_nop(), ls_ldm(TMP2_CONSTANT_ONE, Reg.G3))
+    o += pair(dsp_mul(Mat.G0, Vec.W), ls_ldm(TMP2_VERTEX1_POS_X, Reg.G0))
+    o += pair(dsp_mula(Mat.G3, Vec.Y), ls_ldm(TMP2_VERTEX0_POS_Y, Reg.G1))
+    o += pair(dsp_mul(Mat.G0, Vec.W), ls_ldm(TMP2_VERTEX2_POS_X, Reg.G0))
+    o += pair(dsp_mula(Mat.G3, Vec.Y), ls_ldv(RASTERIZER_MINMAX_Y, Reg.ZWP1))
+    o += pair(dsp_mul(Mat.G0, Vec.W), ls_sets(RASTERIZER_MINX_AX))
+    o += pair(dsp_mula(Mat.G3, Vec.Y), ls_st(RASTERIZER_MINX_AX, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_ldv(TMP2_CONSTANT_ONE_NEGONE_1, Reg.XYP1))
+    o += pair(dsp_mul(Mat.G3, Vec.W), ls_st(RASTERIZER_MINX_BX, RFmt.LOWER32))
+    o += pair(dsp_mula(Mat.G1, Vec.Y), ls_ldm(TMP2_VERTEX1_POS_Y, Reg.G1))
+    o += pair(dsp_mul(Mat.G3, Vec.W), ls_st(RASTERIZER_MINX_CX, RFmt.LOWER32))
+    o += pair(dsp_mula(Mat.G1, Vec.Y), ls_ldm(TMP2_VERTEX2_POS_Y, Reg.G1))
+    o += pair(dsp_mul(Mat.G3, Vec.W), ls_ldv(RASTERIZER_MINX_BX, Reg.ZWP0))
+    o += pair(dsp_mula(Mat.G1, Vec.Y), ls_st(RASTERIZER_MINY_AY, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_st(RASTERIZER_RECIP_AREA, RFmt.RECIPROCAL))
+    o += pair(dsp_nop(), ls_st(RASTERIZER_MINY_BY, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_ldm(RASTERIZER_DW0_DX, Reg.G0))
+    o += pair(dsp_nop(), ls_st(RASTERIZER_MINY_CY, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_ldv(RASTERIZER_MINY_BY, Reg.XYP0))
+    o += pair(dsp_nop(), ls_ldm(RASTERIZER_DW0_DY, Reg.G1))
+    o += pair(dsp_mul(Mat.G0, Vec.W), ls_ldv(RASTERIZER_MINX_CX, Reg.XYP1))
+    o += pair(dsp_mula(Mat.G1, Vec.Y), ls_ldm(RASTERIZER_DW1_DX, Reg.G2))
+    o += pair(dsp_nop(), ls_ldv(RASTERIZER_MINY_CY, Reg.ZWP0))
+    o += pair(dsp_nop(), ls_ldm(RASTERIZER_DW1_DY, Reg.G3))
+    o += pair(dsp_nop(), ls_ldm(RASTERIZER_DW2_DX, Reg.G0))
+    o += pair(dsp_nop(), ls_ldv(RASTERIZER_MINX_AX, Reg.XYP0))
+    o += pair(dsp_mul(Mat.G2, Vec.Y), ls_ldv(RASTERIZER_MINY_AY, Reg.ZWP1))
+    o += pair(dsp_mula(Mat.G3, Vec.W), ls_ldm(RASTERIZER_DW2_DY, Reg.G1))
+    o += pair(dsp_mul(Mat.G0, Vec.Y), ls_sets(RASTERIZER_W0_I))
+    o += pair(dsp_mula(Mat.G1, Vec.W), ls_st(RASTERIZER_W0_I, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_nop())
+    o += pair(dsp_nop(), ls_st(RASTERIZER_W1_I, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_nop())
+    o += pair(dsp_nop(), ls_st(RASTERIZER_W2_I, RFmt.LOWER32))
+    o += pair(dsp_nop(), ls_halt())
 
 
     return o
@@ -492,16 +606,16 @@ def build_memory():
     mem = bytearray(1024)
 
     # Vertex 0: position (0, 0, 3, 1)  -- view space
-    struct.pack_into('<hh', mem, VERTEX_0_IN_POS_XY * 4,  0,  0)
-    struct.pack_into('<hh', mem, VERTEX_0_IN_POS_ZW * 4,  3,  1)
+    struct.pack_into('<hh', mem, VERTEX_0_IN_POS_XY * 4,  -1,  -1)
+    struct.pack_into('<hh', mem, VERTEX_0_IN_POS_ZW * 4,  1,  1)
 
     # Vertex 1: position (1, -1, 4, 1)  -- view space
-    struct.pack_into('<hh', mem, VERTEX_1_IN_POS_XY * 4,  1, -1)
-    struct.pack_into('<hh', mem, VERTEX_1_IN_POS_ZW * 4,  4,  1)
+    struct.pack_into('<hh', mem, VERTEX_1_IN_POS_XY * 4,  -1, 1)
+    struct.pack_into('<hh', mem, VERTEX_1_IN_POS_ZW * 4,  1,  1)
 
     # Vertex 2: position (-1, 2, 5, 1)  -- view space
-    struct.pack_into('<hh', mem, VERTEX_2_IN_POS_XY * 4, -1,  2)
-    struct.pack_into('<hh', mem, VERTEX_2_IN_POS_ZW * 4,  5,  1)
+    struct.pack_into('<hh', mem, VERTEX_2_IN_POS_XY * 4, 1,  0)
+    struct.pack_into('<hh', mem, VERTEX_2_IN_POS_ZW * 4,  1,  1)
 
     # MVP Matrix -- S16:16
     # Ry(30°) rotation combined with perspective projection.
@@ -510,9 +624,9 @@ def build_memory():
     # Perspective: Wc = z_rotated (divide by rotated z depth), near plane = 1
     #   NDC_Z = (z_rot - 1) / z_rot = 1 - 1/z_rot
     # Row 0: [ cos30,  0.0,  sin30,  0.0]
-    struct.pack_into('<I', mem, MVP_MATRIX_R0C0 * 4, fixed_s1616( 0.866025))
+    struct.pack_into('<I', mem, MVP_MATRIX_R0C0 * 4, fixed_s1616( 1.0))
     struct.pack_into('<I', mem, MVP_MATRIX_R0C1 * 4, fixed_s1616( 0.0))
-    struct.pack_into('<I', mem, MVP_MATRIX_R0C2 * 4, fixed_s1616( 0.5))
+    struct.pack_into('<I', mem, MVP_MATRIX_R0C2 * 4, fixed_s1616( 0.0))
     struct.pack_into('<I', mem, MVP_MATRIX_R0C3 * 4, fixed_s1616( 0.0))
     # Row 1: [ 0.0,    1.0,  0.0,    0.0]
     struct.pack_into('<I', mem, MVP_MATRIX_R1C0 * 4, fixed_s1616( 0.0))
@@ -520,24 +634,28 @@ def build_memory():
     struct.pack_into('<I', mem, MVP_MATRIX_R1C2 * 4, fixed_s1616( 0.0))
     struct.pack_into('<I', mem, MVP_MATRIX_R1C3 * 4, fixed_s1616( 0.0))
     # Row 2: [-sin30,  0.0,  cos30, -1.0]
-    struct.pack_into('<I', mem, MVP_MATRIX_R2C0 * 4, fixed_s1616(-0.5))
+    struct.pack_into('<I', mem, MVP_MATRIX_R2C0 * 4, fixed_s1616( 0.0))
     struct.pack_into('<I', mem, MVP_MATRIX_R2C1 * 4, fixed_s1616( 0.0))
-    struct.pack_into('<I', mem, MVP_MATRIX_R2C2 * 4, fixed_s1616( 0.866025))
-    struct.pack_into('<I', mem, MVP_MATRIX_R2C3 * 4, fixed_s1616(-1.0))
+    struct.pack_into('<I', mem, MVP_MATRIX_R2C2 * 4, fixed_s1616( 1.0))
+    struct.pack_into('<I', mem, MVP_MATRIX_R2C3 * 4, fixed_s1616( 0.0))
     # Row 3: [-sin30,  0.0,  cos30,  0.0]
-    struct.pack_into('<I', mem, MVP_MATRIX_R3C0 * 4, fixed_s1616(-0.5))
+    struct.pack_into('<I', mem, MVP_MATRIX_R3C0 * 4, fixed_s1616( 0.0))
     struct.pack_into('<I', mem, MVP_MATRIX_R3C1 * 4, fixed_s1616( 0.0))
-    struct.pack_into('<I', mem, MVP_MATRIX_R3C2 * 4, fixed_s1616( 0.866025))
-    struct.pack_into('<I', mem, MVP_MATRIX_R3C3 * 4, fixed_s1616( 0.0))
+    struct.pack_into('<I', mem, MVP_MATRIX_R3C2 * 4, fixed_s1616( 0.0))
+    struct.pack_into('<I', mem, MVP_MATRIX_R3C3 * 4, fixed_s1616( 1.0))
 
     struct.pack_into('<I', mem, TMP_CONSTANT_ONE * 4,  fixed_s1616(1.0))
+    struct.pack_into('<hh', mem, TMP_CONSTANT_ONE_NEGONE * 4, 1, -1)
+    struct.pack_into('<hh', mem, TMP2_CONSTANT_ONE_NEGONE_1 * 4, 1, -1)
+    struct.pack_into('<hh', mem, TMP2_CONSTANT_ONE_NEGONE_2 * 4, 1, -1)
+    struct.pack_into('<I', mem, TMP2_CONSTANT_ONE * 4, fixed_s1616(1.0))
 
     # Viewport -- packed S16 pairs (scale, bias) little-endian
     # Screen 320x240, y-flipped:   sx = 160*ndc_x + 160
     #                               sy = -120*ndc_y + 120
-    struct.pack_into('<hh', mem, TMP_VIEWPORT_R0C0_R0C1 * 4,  160,  160)  # scale_x, bias_x
-    struct.pack_into('<hh', mem, TMP_VIEWPORT_R1C0_R1C1 * 4, -120,  120)  # scale_y, bias_y
-    struct.pack_into('<hh', mem, TMP_VIEWPORT_R2C0_R2C1 * 4,    1,    0)  # scale_z, bias_z
+    struct.pack_into('<hh', mem, TMP_VIEWPORT_R0C0_R0C1 * 4,  64,  64)  # scale_x, bias_x
+    struct.pack_into('<hh', mem, TMP_VIEWPORT_R1C0_R1C1 * 4, -64,  64)  # scale_y, bias_y
+    struct.pack_into('<hh', mem, TMP_VIEWPORT_R2C0_R2C1 * 4,    0,    0)  # scale_z, bias_z
 
     return mem
 
@@ -620,3 +738,49 @@ def build_memory():
 #  Viewport:
 #   sx: (0x00005699 * +160) >> 16 + 160 = +214  -> 0x00D60000
 #   sy: (0x00006A00 * -120) >> 16 + 120 =  +70  -> 0x00460000
+
+# Edge function derivatives (S16:16):
+#   dw0_dx = cy - by = 0x00460000 - 0x00A00000 = 0xFFA60000  (-90.0)
+#   dw0_dy = bx - cx = 0x013A0000 - 0x00D60000 = 0x00640000  (+100.0)
+#   dw1_dx = ay - cy = 0x00780000 - 0x00460000 = 0x00320000  (+50.0)
+#   dw1_dy = cx - ax = 0x00D60000 - 0x00FC0000 = 0xFFDA0000  (-38.0)
+#   dw2_dx = by - ay = 0x00A00000 - 0x00780000 = 0x00280000  (+40.0)
+#   dw2_dy = ax - bx = 0x00FC0000 - 0x013A0000 = 0xFFC20000  (-62.0)
+#
+# Min/max differences (S16:16):
+#   minx_ax = minx - ax = 0x00D60000 - 0x00FC0000 = 0xFFDA0000  (-38.0)
+#   minx_bx = minx - bx = 0x00D60000 - 0x013A0000 = 0xFF9C0000  (-100.0)
+#   minx_cx = minx - cx = 0x00D60000 - 0x00D60000 = 0x00000000  (  0.0)
+#   miny_ay = miny - ay = 0x00460000 - 0x00780000 = 0xFFCE0000  (-50.0)
+#   miny_by = miny - by = 0x00460000 - 0x00A00000 = 0xFFA60000  (-90.0)
+#   miny_cy = miny - cy = 0x00460000 - 0x00460000 = 0x00000000  (  0.0)
+#
+# Area (S32) — integer multiply of S16:16 values, >>16 each product to stay S16:16,
+#   then >>16 again on subtraction result to get integer area:
+#   area = dw1_dy * dw2_dx - dw1_dx * dw2_dy
+#        = (0xFFDA0000 * 0x00280000 - 0x00320000 * 0xFFC20000) >> 32
+#        = (-38.0 * 40.0) - (50.0 * -62.0)
+#        = -1520 + 3100 = +1580  -> 0x0000062C
+#   area >= 0, negate_en = false
+#
+# Area reciprocal (Q0:32, saturated):
+#   area_recip = 0x100000000 / 1580  -> 0x00297DD4
+#
+# Bounding box — minx/miny taken as S16:16 integer parts (upper 16 bits):
+#   minx = 0x00D60000 -> 0x00D6  (214)
+#   miny = 0x00460000 -> 0x0046  ( 70)
+#   maxx = 0x013A0000 -> 0x013A  (314)
+#   maxy = 0x00A00000 -> 0x00A0  (160)
+#   min packed (miny:minx): 0x004600D6
+#   max packed (maxy:maxx): 0x00A0013A
+#
+# Initial edge functions (S32) — each term is S16:16 * S16:16 >> 32 = integer:
+#   w0_i = minx_bx * dw0_dx + miny_by * dw0_dy
+#         = (0xFF9C0000 * 0xFFA60000 >> 32) + (0xFFA60000 * 0x00640000 >> 32)
+#         = (-100 * -90) + (-90 * 100) = 9000 - 9000 =    0  -> 0x00000000
+#   w1_i = minx_cx * dw1_dx + miny_cy * dw1_dy
+#         = (0x00000000 * 0x00320000 >> 32) + (0x00000000 * 0xFFDA0000 >> 32)
+#         = (  0 *  50) + (  0 * -38) =    0  -> 0x00000000
+#   w2_i = minx_ax * dw2_dx + miny_ay * dw2_dy
+#         = (0xFFDA0000 * 0x00280000 >> 32) + (0xFFCE0000 * 0xFFC20000 >> 32)
+#         = (-38 * 40) + (-50 * -62) = -1520 + 3100 = +1580  -> 0x0000062C

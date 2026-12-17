@@ -8,14 +8,14 @@ module soc_rom(
     
     input  logic       perf_valid,
     output logic       perf_ready,
-    input  logic[8:0]  perf_address,
+    input  logic[7:0]  perf_address,
     input  logic       perf_wren,
     input  logic[15:0] perf_write_data,
 
     output logic       perf_rsp_valid,
     output logic[15:0] perf_rsp_data
 );
-    reg[15:0] rom_data[0:511];
+    reg[15:0] rom_data[0:255];
 
     always_comb begin
         perf_ready = 1'b1;

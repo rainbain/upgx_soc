@@ -6,8 +6,9 @@
  * Base Addresses
  * ============================================================ */
 
-#define SPI_BASE        (0x80000600UL)
-#define GPIO_BASE       (0x80000400UL)
+#define SPI_BASE            (0x80000600UL)
+#define GPIO_BASE           (0x80000400UL)
+#define FRONTEND_MMIO_BASE  (0x80000800UL)  /* TODO: confirm base address */
 
 /* ============================================================
  * SPI Peripheral
@@ -95,10 +96,82 @@ typedef struct
 typedef struct
 {
     volatile uint16_t DIR;      /* 0x00 */
-    volatile uint16_t IN;       /* 0x04 */
+    volatile uint16_t IN;       /* 0x04 */  /* padding word per perf_address stride */
     volatile uint16_t OUT;      /* 0x08 */
 } GPIO_TypeDef;
 
 
 /* GPIO instance */
 #define GPIO   ((GPIO_TypeDef *) GPIO_BASE)
+
+
+/* ============================================================
+ * Frontend MMIO
+ * ============================================================
+ *
+ *   perf_address   Byte offset   Register              Access
+ *   0x00           0x00          CTRL                  R/W
+ *   0x01           0x02          DEBUG_MEM_REQ         W
+ *   0x02           0x04          DEBUG_MEM_DATA_LOW    R/W
+ *   0x03           0x06          DEBUG_MEM_DATA_HIGH   R/W
+ *
+ * ============================================================ */
+
+typedef struct
+{
+    volatile uint16_t CTRL;             /* 0x00 — control / status */
+    volatile uint16_t DEBUG_MEM_REQ;    /* 0x02 — debug memory request */
+    volatile uint16_t DEBUG_MEM_LOW;    /* 0x04 — debug memory data [15:0] */
+    volatile uint16_t DEBUG_MEM_HIGH;   /* 0x06 — debug memory data [31:16] */
+} FRONTEND_MMIO_TypeDef;
+
+/* Frontend MMIO instance */
+#define FRONTEND_MMIO  ((FRONTEND_MMIO_TypeDef *) FRONTEND_MMIO_BASE)
+
+
+/* ============================================================
+ * Frontend MMIO Register Bit Definitions
+ * ============================================================ */
+
+/* ---------- CTRL (0x00) ----------
+ *
+ *  Write:
+ *    [0]  local_rst_n — 0 = hold GPU frontend in reset, 1 = release
+ *
+ *  Read:
+ *    [0]  local_rst_n — current reset state
+ *    [1]  ls_halted   — load/store unit has halted
+ */
+#define FRONTEND_CTRL_RST_N_Pos      0U
+#define FRONTEND_CTRL_RST_N          (1UL << FRONTEND_CTRL_RST_N_Pos)
+
+#define FRONTEND_CTRL_LS_HALTED_Pos  1U
+#define FRONTEND_CTRL_LS_HALTED      (1UL << FRONTEND_CTRL_LS_HALTED_Pos)
+
+
+/* ---------- DEBUG_MEM_REQ (0x02) — write only ----------
+ *
+ *  [7:0]  addr   — debug memory address
+ *  [8]    wren   — 0 = read, 1 = write
+ *
+ *  Writing this register triggers a debug memory transaction.
+ *  For writes, preload DEBUG_MEM_LOW / DEBUG_MEM_HIGH first.
+ *  For reads, poll DEBUG_MEM_LOW / DEBUG_MEM_HIGH after.
+ */
+#define FRONTEND_DEBUG_MEM_ADDR_Pos  0U
+#define FRONTEND_DEBUG_MEM_ADDR_Msk  (0xFFUL << FRONTEND_DEBUG_MEM_ADDR_Pos)
+#define FRONTEND_DEBUG_MEM_ADDR(x)   (((x) & 0xFFUL) << FRONTEND_DEBUG_MEM_ADDR_Pos)
+
+#define FRONTEND_DEBUG_MEM_WREN_Pos  8U
+#define FRONTEND_DEBUG_MEM_WREN      (1UL << FRONTEND_DEBUG_MEM_WREN_Pos)
+
+
+/* ---------- DEBUG_MEM_LOW / DEBUG_MEM_HIGH (0x04 / 0x06) ----------
+ *
+ *  Together these form a 32-bit debug memory data word.
+ *  Write both halves before issuing a write request.
+ *  Read both halves after issuing a read request.
+ *
+ *  Helper macro to compose / decompose the full 32-bit value:
+ */
+#define FRONTEND_DEBUG_MEM_DATA(hi, lo)  ((((uint32_t)(hi)) << 16) | ((uint32_t)(lo)))

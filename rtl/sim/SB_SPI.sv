@@ -175,37 +175,29 @@ module SB_SPI(
         wait (!TXDR_ready);
         @(posedge clk);
         rx_byte = TXDR;
-        $display("[%0t] SPI_SIM RX: 0x%02X", $time, rx_byte);
     endtask
 
     // -------------------------------------------------------------------------
-    // Protocol test: every 2000 clk ticks, send command 0x01, read back a
-    // length byte, then read that many bytes and print them as a string.
+    // SPI debug console: firmware sends a length byte followed by that many
+    // character bytes; the simulator assembles and prints the string.
     // -------------------------------------------------------------------------
-    localparam SPI_CMD_QUERY = 8'h01;
-    localparam SIM_POLL_TICKS = 2000;
-
     initial begin
         logic[7:0] length;
         logic[7:0] ch;
         string     result;
 
         forever begin
-            repeat (SIM_POLL_TICKS) @(posedge clk);
-
-            $display("[%0t] SPI_SIM: sending query command 0x%02X", $time, SPI_CMD_QUERY);
-            spi_master_tx(SPI_CMD_QUERY);
-
+            // Wait for firmware to write a length byte into TXDR
             spi_master_rx(length);
-            $display("[%0t] SPI_SIM: response length = %0d", $time, length);
 
+            // Read exactly that many character bytes and build the string
             result = "";
             repeat ({24'h0, length}) begin
                 spi_master_rx(ch);
                 result = {result, string'(ch)};
             end
 
-            $display("[%0t] SPI_SIM: response = \"%s\"", $time, result);
+            $display("[%0t] %s", $time, result);
         end
     end
 

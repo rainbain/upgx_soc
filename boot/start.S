@@ -1,22 +1,8 @@
 .section .text.start
 .global _start
 
-// ============================================================================
-// SoC Peripheral Address Map
-// Base: 0x80000000
-// The 16-bit perf_address is split as [15:8] = block, [7:0] = register offset
-// ============================================================================
-
-// ----------------------------------------------------------------------------
-// System ROM  —  0x80000000 - 0x800001FC  (block 0x00)
-// ----------------------------------------------------------------------------
 #define ROM_BASE  (0x80000000)
 
-// ----------------------------------------------------------------------------
-// CPU MMIO  —  0x80000200 - 0x800003FE  (block 0x01)
-//
-// perf_address[7:0] selects the register (word addressed, lower 2 bits dropped)
-// ----------------------------------------------------------------------------
 #define MMIO_BASE (0x80000200)
 
 // ICache Maintenance
@@ -33,23 +19,12 @@
                                                //        SDR cycles = value / 2.
 #define MMIO_MEM_AS          (1 << 7)          // [7]: HyperRAM address space select.
 
-// ----------------------------------------------------------------------------
-// GPIO  —  0x80000400 - 0x800005FE  (block 0x02)
-//
-// perf_address[7:0] selects the register (word addressed, lower 2 bits dropped)
-// ----------------------------------------------------------------------------
 #define GPIO_BASE (0x80000400)
 
 #define GPIO_DIR  (0x00)  // Read/write: [3:0] = gpio_oe. 0 = input, 1 = output.
 #define GPIO_IN   (0x02)  // Read only:  [3:0] = gpio_in. Sampled pin state.
 #define GPIO_OUT  (0x04)  // Read/write: [3:0] = gpio_out. Driven pin state.
 
-// ----------------------------------------------------------------------------
-// SPI  —  0x80000600 - 0x800007FE  (block 0x03)
-//
-// Register addresses are the iCE40 SPI hard-block register indices shifted
-// left by 1 to form a byte offset (word addressed).
-// ----------------------------------------------------------------------------
 #define SPI_BASE  (0x80000600)
 
 #define SPI_CR0   (0b1000 << 1)   // Control Register 0         — read/write
@@ -127,6 +102,8 @@
 _start:
     //
     // HyperRAM Configuration
+    li x1, 0
+    jr x1
 
     // Zero latency command mode
     li t1, MMIO_BASE

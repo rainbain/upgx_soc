@@ -2,6 +2,7 @@ from spi_network import SpiNetwork
 from spi_ftdi import SpiFtdi
 import prog
 import monitor
+import view_image
 import sys
 
 
@@ -23,6 +24,7 @@ def main():
         print("  spitool.py jump [address] [--net host address]")
         print("  spitool.py read address size [--net host address]")
         print("  spitool.py monitor [--net host address]")
+        print("  spitool.py write_image file.png address width height [--net host address]")
         return
 
     spi = create_spi(args)
@@ -47,6 +49,19 @@ def main():
     
     elif args[0] == "monitor":
         monitor.monitor(spi)
+
+    elif args[0] == "write_image":
+        filename = args[1]
+        address  = int(args[2], 0)
+        width    = int(args[3], 0)
+        height   = int(args[4], 0)
+        view_image.write_image(spi, filename, address, width, height)
+
+    elif args[0] == "view_image":
+        address = int(args[1], 0)
+        width   = int(args[2], 0)
+        height  = int(args[3], 0)
+        view_image.view_image(spi, address, width, height)
 
     else:
         print("Unknown command")

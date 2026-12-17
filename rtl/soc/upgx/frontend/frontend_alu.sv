@@ -21,6 +21,7 @@ module frontend_alu(
     logic opcode_multiply_preload_b;
     logic opcode_recip_s1616;
     logic opcode_recip_s32;
+    logic opcode_minmax;
 
     always_comb begin
         opcode_multiply           = opcode == 3'b001;
@@ -29,6 +30,7 @@ module frontend_alu(
         opcode_multiply_preload_b = opcode == 3'b100;
         opcode_recip_s1616        = opcode == 3'b101;
         opcode_recip_s32          = opcode == 3'b110;
+        opcode_minmax             = opcode == 3'b111;
     end
 
     // Pipeline
@@ -55,7 +57,6 @@ module frontend_alu(
         .PIPELINE_16x16_MULT_REG2(1),
 
         .TOPOUTPUT_SELECT(2'b11), // Bypass accumulator, pass through multiplier
-        
         .BOTOUTPUT_SELECT(2'b11) // Bypass accumulator, pass through multiplier
     ) mulhi(
         .CLK(clk),
@@ -110,20 +111,15 @@ module frontend_alu(
 
         .PIPELINE_16x16_MULT_REG2(1),
 
-        .TOPOUTPUT_SELECT(2'b01), // Accumulator is used as adder
-        .TOPADDSUB_LOWERINPUT(2'b10), // X = mul out
-        .TOPADDSUB_UPPERINPUT(1'b1),  // W = C
-        
-        .BOTOUTPUT_SELECT(2'b01), // Accumulator is used as adder
-        .BOTADDSUB_LOWERINPUT(2'b10), // X = mul out
-        .BOTADDSUB_UPPERINPUT(1'b1)   // W = C
+        .TOPOUTPUT_SELECT(2'b11), // Bypass accumulator, pass through multiplier
+        .BOTOUTPUT_SELECT(2'b11) // Bypass accumulator, pass through multiplier
     ) mullo(
         .CLK(clk),
         .CE(1'b1),
 
         .A(input_a),
         .B(input_b[15:0]), // Act as unsigned by introing a zero.
-        .C(mulhi_out[15:0]),
+        .C(16'b0),
         .D(16'b0),
 
         .AHOLD(1'b0),
@@ -150,22 +146,18 @@ module frontend_alu(
         .ACCUMCI(1'b0),
         .ACCUMCO(mullo_accout),
         .SIGNEXTIN(1'b0),
-        .SIGNEXTOUT(mullo_signextout)
+        .SIGNEXTOUT(mullo_signextout) // You can't route this, its internal only
     );
-
     // Upper addition carry chain
-    logic[15:0] mullo_out_upper;
-    logic[15:0] mullo_out_upper_reg;
+    logic[31:0] mullo_out_upper;
     logic[47:0] mul_out;
 
     always_comb begin
-        mullo_out_upper = mulhi_out[31:16] + {16{mullo_signextout}} + mullo_cout;
-
-        mul_out = {mullo_out_upper_reg, mullo_out};
+        mullo_out_upper = mulhi_out + {{16{mullo_out[31]}}, mullo_out[31:16]};
     end
 
     always_ff @(posedge clk) begin
-        mullo_out_upper_reg <= mullo_out_upper;
+        mul_out <= {mullo_out_upper, mullo_out[15:0]};
     end
 
     // Generate valid signal and pipeline
@@ -194,6 +186,7 @@ module frontend_alu(
     // 48 bit Accumulator
     logic[47:0] accumulator;
     logic[31:0] recipricol;
+    logic[31:0] special_value;
 
     logic result_tap_select;
     logic[31:0] result_tapped;
@@ -205,7 +198,7 @@ module frontend_alu(
         result_recipricol_select = result_format[1];
 
         result_tapped = result_tap_select ? accumulator[47:16] : accumulator[31:0];
-        result = result_recipricol_select ? recipricol : result_tapped;
+        result = result_recipricol_select ? (result_tap_select ? special_value : recipricol) : result_tapped;
     end
 
     always_ff @(posedge clk) begin
@@ -234,8 +227,20 @@ module frontend_alu(
         .reciprocal(recipricol)
     );
 
+    //
+    // Special Instructions
+    frontend_alu_special special(
+        .clk(clk),
+
+        .input_value(input_b),
+        
+        .output_value(special_value),
+
+        .cmd_minmax_valid(opcode_minmax),
+        .cmd_clear_enable(accumulator_clear)
+    );
+
     // Accept unused
     logic _unused_ok;
-    assign _unused_ok = &{mulhi_cout, mulhi_accout, mulhi_signextout, mullo_accout};
+    assign _unused_ok = &{mullo_cout, mulhi_cout, mulhi_accout, mulhi_signextout, mullo_accout, mullo_signextout};
 endmodule
-

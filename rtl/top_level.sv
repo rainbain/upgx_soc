@@ -34,7 +34,7 @@ module top_level (
     //
     wire clk;
     SB_HFOSC #(
-        .CLKHF_DIV("0b01")  // 24 MHz
+        .CLKHF_DIV("0b10")  // 12 MHz
     ) hfosc_inst (
         .CLKHFPU(1'b1),  // power up
         .CLKHFEN(1'b1),  // enable

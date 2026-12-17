@@ -24,6 +24,8 @@ module frontend_top(
     logic       debug_mem_wren;
     logic[31:0] debug_mem_write_data;
     logic[31:0] debug_mem_read_data;
+
+    logic       ls_halted;
     frontend_mmio mmio(
         .clk(clk),
         .rst_n(rst_n),
@@ -43,7 +45,9 @@ module frontend_top(
         .debug_mem_addr(debug_mem_addr),
         .debug_mem_wren(debug_mem_wren),
         .debug_mem_write_data(debug_mem_write_data),
-        .debug_mem_read_data(debug_mem_read_data)
+        .debug_mem_read_data(debug_mem_read_data),
+
+        .ls_halted(ls_halted)
     );
 
     //
@@ -80,7 +84,9 @@ module frontend_top(
         .ls_reg_wren(ls_reg_wren),
         .ls_select(ls_select),
         .ls_address(ls_address),
-        .ls_load_result(ls_load_result)
+        .ls_load_result(ls_load_result),
+
+        .ls_halted(ls_halted)
     );
 
     // Pipeline stage for LS load request

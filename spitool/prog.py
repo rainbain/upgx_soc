@@ -2,7 +2,7 @@ import spi_util
 import struct
 import time
 
-CHUNK_SIZE = 256
+CHUNK_SIZE = 512
 RESP_OK = 0x01
 
 def check_response(code):

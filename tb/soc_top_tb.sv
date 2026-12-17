@@ -77,8 +77,8 @@ module soc_top_tb;
     // SoC Testing
     // Thats about it!
     initial begin
-        $dumpfile("simulation.vcd");
-        $dumpvars(0, soc_top_tb);
+        //$dumpfile("simulation.vcd");
+        //$dumpvars(0, soc_top_tb);
 
         // Reset sequence
         rst_n = 1'b0;
@@ -89,7 +89,7 @@ module soc_top_tb;
         $display("Begin Smoke Test");
 
         // Run CPU for 100 cycles
-        repeat(10000) @(posedge clk);
+        repeat(10000000) @(posedge clk);
 
         $finish;
     end

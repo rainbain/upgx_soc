@@ -81,18 +81,22 @@ module frontend_sequencer(
     output logic       ls_reg_wren,
     output logic[2:0]  ls_select,
     output logic[7:0]  ls_address,
-    output logic       ls_load_result
+    output logic       ls_load_result,
+
+    output logic       ls_halted
 );
     //
     // Instruction Fetch
     logic[7:0] pc;
     logic[7:0] pc_next;
+    logic      halted;
 
     logic[15:0] instr;
 
     logic[15:0] microcode[0:255];
     always_ff @(posedge clk) begin
-        pc <= pc_next;
+        if(!halted)
+            pc <= pc_next;
         instr <= microcode[pc];
 
         if(!rst_n) begin
@@ -147,7 +151,7 @@ module frontend_sequencer(
     logic[7:0] ls_instr;
 
     logic[2:0] ls_opcode;
-    //logic      ls_opcode_control;
+    logic      ls_opcode_control;
     logic      ls_opcode_ldm;
     logic      ls_opcode_ldv;
     logic      ls_opcode_st;
@@ -156,12 +160,13 @@ module frontend_sequencer(
     logic      ls_opcode_sets;
     logic      ls_opcode_ldmr;
 
-    //logic[2:0] fmt3_func;
+    logic[2:0] fmt3_func;
+    logic      ls_opcode_halt;
     always_comb begin
         ls_instr = instr[7:0];
 
         ls_opcode = ls_instr[7:5];
-        //ls_opcode_control = ls_opcode == 3'b000;
+        ls_opcode_control = ls_opcode == 3'b000;
         ls_opcode_ldm     = ls_opcode == 3'b001;
         ls_opcode_ldv     = ls_opcode == 3'b010;
         ls_opcode_st      = ls_opcode == 3'b011;
@@ -171,7 +176,8 @@ module frontend_sequencer(
         ls_opcode_ldmr    = ls_opcode == 3'b111;
 
         // Format 3
-        //fmt3_func = ls_instr[4:2];
+        fmt3_func = ls_instr[4:2];
+        ls_opcode_halt = ls_opcode_control && (fmt3_func == 3'b001);
 
 
         // Control Signals
@@ -201,5 +207,14 @@ module frontend_sequencer(
         store_base_load = ls_opcode_sets;
 
         pc_next = pc + 1;
+
+        ls_halted = halted;
+    end
+
+    always_ff @(posedge clk) begin
+        if (!rst_n)
+            halted <= 1'b0;
+        else if (ls_opcode_halt)
+            halted <= 1'b1;
     end
 endmodule
